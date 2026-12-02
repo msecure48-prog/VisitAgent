@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QListWidget,
     QMainWindow,
     QDialog,
     QDoubleSpinBox,
@@ -28,14 +29,12 @@ from PySide6.QtWidgets import (
     QTabWidget,
     QTableWidget,
     QTableWidgetItem,
-    QTextEdit,
     QVBoxLayout,
     QWidget,
 )
 
 from visitagent.storage import LocalStore, WORKFLOW_STEPS
 from visitagent.document_reader import extract_agreement_descriptions
-from visitagent.document_extractor import extract_document
 from visitagent.reports import ReportDialog
 from visitagent.theme import apply_application_theme, decorate_window
 
@@ -137,6 +136,7 @@ class MainWindow(QMainWindow):
         self.inspection_type_input.setCurrentText("")
         self.inspection_type_input.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
 
+        self.pending_report_paths: list[Path] = []
         self.step_selection_box = QGroupBox("انتخاب بخش‌هایی که ایجنت باید ثبت کند")
         selection_layout = QVBoxLayout()
         self.step_selection_checks: dict[str, QCheckBox] = {}
@@ -160,6 +160,26 @@ class MainWindow(QMainWindow):
         form.addRow("نوع برنامه:", self.program_type_input)
         form.addRow("نوع بازدید / بازرسی:", self.inspection_type_input)
 
+        self.initial_reports_box = QGroupBox("فایل‌های گزارش این برنامه")
+        initial_reports_layout = QVBoxLayout()
+        initial_reports_hint = QLabel(
+            "فایل گزارش را همین‌جا انتخاب کنید؛ فایل فقط نگهداری و برای بارگذاری در مرحله گزارش آماده می‌شود و محتوای آن خوانده نمی‌شود."
+        )
+        initial_reports_hint.setWordWrap(True)
+        self.initial_reports_list = QListWidget()
+        report_file_actions = QHBoxLayout()
+        add_initial_reports = QPushButton("افزودن فایل گزارش")
+        add_initial_reports.clicked.connect(self.select_initial_report_files)
+        remove_initial_report = QPushButton("حذف فایل انتخاب‌شده")
+        remove_initial_report.clicked.connect(self.remove_initial_report_file)
+        report_file_actions.addWidget(add_initial_reports)
+        report_file_actions.addWidget(remove_initial_report)
+        report_file_actions.addStretch(1)
+        initial_reports_layout.addWidget(initial_reports_hint)
+        initial_reports_layout.addWidget(self.initial_reports_list)
+        initial_reports_layout.addLayout(report_file_actions)
+        self.initial_reports_box.setLayout(initial_reports_layout)
+
         hint = QLabel(
             "تاریخ‌ها را به شکل سال/ماه/روز وارد کنید. فهرست گزینه‌های رسمی سامانه در مرحله اتصال "
             "به سامانه تکمیل می‌شود؛ فعلاً نوع بازدید/بازرسی را می‌توانید دستی بنویسید."
@@ -170,6 +190,7 @@ class MainWindow(QMainWindow):
 
         layout = QVBoxLayout()
         layout.addLayout(form)
+        layout.addWidget(self.initial_reports_box)
         layout.addWidget(self.step_selection_box)
         layout.addWidget(hint)
         layout.addWidget(save_button, alignment=Qt.AlignmentFlag.AlignLeft)
@@ -237,7 +258,7 @@ class MainWindow(QMainWindow):
             return
 
         try:
-            self.store.create_program(
+            program_id = self.store.create_program(
                 code,
                 visitor_unit=visitor,
                 visited_unit=visited,
@@ -251,15 +272,25 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "خطا در ذخیره", f"ذخیره برنامه انجام نشد.\n{exc}")
             return
 
+        report_failures = self._store_initial_report_files(program_id)
         self.refresh_programs()
         self.tabs.setCurrentIndex(1)
-        QMessageBox.information(self, "ذخیره شد", "برنامه در پایگاه داده محلی ذخیره شد.")
+        if report_failures:
+            QMessageBox.warning(
+                self, "برنامه ذخیره شد؛ برخی فایل‌ها منتقل نشدند",
+                "برنامه ذخیره شد، اما این فایل‌ها در پرونده قرار نگرفتند:\n" + "\n".join(report_failures)
+            )
+        else:
+            QMessageBox.information(
+                self, "ذخیره شد", "برنامه و فایل‌های گزارش انتخاب‌شده در پرونده محلی ذخیره شدند. فایل‌ها هنوز در سامانه اداره بارگذاری نشده‌اند."
+            )
         for field in (
             self.code_input, self.visitor_input, self.visited_input,
             self.start_date_input, self.end_date_input,
         ):
             field.clear()
         self.inspection_type_input.setCurrentText("")
+        self.initial_reports_list.clear()
         for key, check in self.step_selection_checks.items():
             check.setChecked(key not in {"commendations", "discipline"})
 
@@ -441,7 +472,7 @@ class ProgramWorkflowDialog(QDialog):
         self.report_box = QGroupBox("۷. گزارش")
         report_layout = QVBoxLayout()
         report_hint = QLabel(
-            "فایل اصلی گزارش در پرونده محلی نگهداری می‌شود. این کار هنوز به معنی بارگذاری در سامانه اداره نیست."
+            "فایل‌های گزارش از صفحه اول برنامه دریافت و در پرونده محلی نگهداری می‌شوند. در این بخش فقط فایل‌ها برای بارگذاری در سامانه آماده‌اند؛ محتوای آن‌ها خوانده یا استخراج نمی‌شود."
         )
         report_hint.setWordWrap(True)
         report_layout.addWidget(report_hint)
@@ -454,14 +485,8 @@ class ProgramWorkflowDialog(QDialog):
         self.report_table.horizontalHeader().setStretchLastSection(True)
         report_layout.addWidget(self.report_table)
         report_actions = QHBoxLayout()
-        preview_report = QPushButton("پیش‌نمایش و استخراج اطلاعات")
-        preview_report.clicked.connect(self.preview_document_extraction)
-        add_report = QPushButton("انتخاب و نگهداری فایل گزارش")
-        add_report.clicked.connect(self.add_report_file)
-        delete_report = QPushButton("حذف فایل انتخاب‌شده از پرونده")
+        delete_report = QPushButton("حذف فایل انتخاب‌شده از پرونده محلی")
         delete_report.clicked.connect(self.delete_report_file)
-        report_actions.addWidget(preview_report)
-        report_actions.addWidget(add_report)
         report_actions.addWidget(delete_report)
         report_actions.addStretch(1)
         report_layout.addLayout(report_actions)
@@ -849,112 +874,78 @@ class ProgramWorkflowDialog(QDialog):
             self.store.delete_agreement(agreement_id)
             self.refresh_agreements()
 
-    def preview_document_extraction(self) -> None:
-        """Show extracted document content for review; never submits or stores it."""
-        selected, _ = QFileDialog.getOpenFileName(
-            self,
-            "انتخاب فایل برای پیش‌نمایش استخراج",
-            "",
-            "اسناد و تصاویر پشتیبانی‌شده (*.docx *.xlsx *.pptx *.pdf "
-            "*.jpg *.jpeg *.png *.tif *.tiff *.bmp)",
+    def select_initial_report_files(self) -> None:
+        """Select report attachments on the first program-entry screen."""
+        file_filter = (
+            "فایل‌های گزارش (*.jpg *.jpeg *.png *.bmp *.tif *.tiff *.webp "
+            "*.doc *.docx *.xls *.xlsx *.ppt *.pptx *.pdf *.txt)"
+        )
+        selected, _ = QFileDialog.getOpenFileNames(
+            self, "انتخاب فایل‌های گزارش برنامه", "", file_filter
         )
         if not selected:
             return
-        try:
-            result = extract_document(selected)
-        except Exception as exc:
-            QMessageBox.warning(self, "استخراج ناموفق", str(exc))
-            return
-
-        preview = QDialog(self)
-        preview.setWindowTitle(f"پیش‌نمایش استخراج - {Path(selected).name}")
-        preview.resize(850, 620)
-        layout = QVBoxLayout(preview)
-        summary = QLabel(
-            f"نوع فایل: {result.file_type} | بخش‌ها: {len(result.sections)}"
-        )
-        layout.addWidget(summary)
-        if result.warnings:
-            warning = QLabel("\\n".join(result.warnings))
-            warning.setWordWrap(True)
-            warning.setStyleSheet("color: #b45309;")
-            layout.addWidget(warning)
-        if result.needs_ocr:
-            ocr_note = QLabel(
-                "این فایل یا بخشی از آن به OCR نیاز دارد. اگر موتور Tesseract و مدل فارسی همراه برنامه نباشند، متن اسکن استخراج نمی‌شود."
-            )
-            ocr_note.setWordWrap(True)
-            layout.addWidget(ocr_note)
-        content = QTextEdit()
-        content.setReadOnly(True)
-        content.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
-        content.setPlainText(result.text or "متن قابل استخراجی یافت نشد.")
-        layout.addWidget(content)
-        close_button = QPushButton("بستن پیش‌نمایش")
-        close_button.clicked.connect(preview.accept)
-        layout.addWidget(close_button)
-        preview.exec()
-
-    def _report_extensions(self) -> set[str]:
-        program = self.store.get_program(self.program_id)
-        if program and program["program_type"] == "بازدید":
-            return {".jpg", ".jpeg", ".png", ".tif", ".tiff"}
-        return {
-            ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".pdf",
-            ".jpg", ".jpeg", ".png", ".tif", ".tiff",
+        allowed = {
+            ".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp",
+            ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".pdf", ".txt",
         }
+        added = 0
+        for item in selected:
+            path = Path(item)
+            if path.suffix.lower() in allowed and path not in self.pending_report_paths:
+                self.pending_report_paths.append(path)
+                self.initial_reports_list.addItem(path.name)
+                added += 1
+        if added == 0:
+            QMessageBox.information(self, "فایلی اضافه نشد", "فایل جدید و پشتیبانی‌شده‌ای انتخاب نشد.")
 
-    def add_report_file(self) -> None:
-        program = self.store.get_program(self.program_id)
-        if program is None:
-            QMessageBox.warning(self, "پرونده پیدا نشد", "برنامه موردنظر وجود ندارد.")
+    def remove_initial_report_file(self) -> None:
+        row = self.initial_reports_list.currentRow()
+        if row < 0:
+            QMessageBox.information(self, "انتخاب فایل", "ابتدا یک فایل را از فهرست انتخاب کنید.")
             return
-        extensions = self._report_extensions()
-        if program["program_type"] == "بازدید":
-            file_filter = "تصویر گزارش (*.jpg *.jpeg *.png *.tif *.tiff)"
-        else:
-            file_filter = (
-                "فایل گزارش (*.doc *.docx *.xls *.xlsx *.ppt *.pptx *.pdf "
-                "*.jpg *.jpeg *.png *.tif *.tiff)"
-            )
-        selected, _ = QFileDialog.getOpenFileName(
-            self, "انتخاب فایل اصلی گزارش", "", file_filter
-        )
-        if not selected:
-            return
-        source = Path(selected)
-        if source.suffix.lower() not in extensions:
-            QMessageBox.warning(self, "نوع فایل نامعتبر", "پسوند این فایل برای این نوع برنامه مجاز نیست.")
-            return
-        try:
-            digest = hashlib.sha256(source.read_bytes()).hexdigest()
-            report_dir = self.store.database_path.parent / "Programs" / str(self.program_id) / "Reports"
-            report_dir.mkdir(parents=True, exist_ok=True)
-            stored = report_dir / f"{digest[:16]}_{source.name}"
-            if not stored.exists():
-                shutil.copy2(source, stored)
-            file_id = self.store.add_source_file(
-                self.program_id, source.name, str(stored), "report", digest
-            )
-            registered = next(
-                row for row in self.store.list_source_files(self.program_id, "report")
-                if row["id"] == file_id
-            )
-            registered_path = Path(registered["stored_path"])
-            if registered_path.resolve() != stored.resolve() and stored.exists():
-                stored.unlink()
+        self.initial_reports_list.takeItem(row)
+        self.pending_report_paths.pop(row)
+
+    def _store_initial_report_files(self, program_id: int) -> list[str]:
+        """Copy selected report files into the new program without parsing their contents."""
+        failures: list[str] = []
+        failed_paths: list[Path] = []
+        for source in self.pending_report_paths:
+            try:
+                digest_obj = hashlib.sha256()
+                with source.open("rb") as stream:
+                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                        digest_obj.update(chunk)
+                digest = digest_obj.hexdigest()
+                report_dir = self.store.database_path.parent / "Programs" / str(program_id) / "Reports"
+                report_dir.mkdir(parents=True, exist_ok=True)
+                stored = report_dir / f"{digest[:16]}_{source.name}"
+                if not stored.exists():
+                    shutil.copy2(source, stored)
+                file_id = self.store.add_source_file(
+                    program_id, source.name, str(stored), "report", digest
+                )
+                registered = next(
+                    row for row in self.store.list_source_files(program_id, "report")
+                    if row["id"] == file_id
+                )
+                registered_path = Path(registered["stored_path"])
+                if registered_path.resolve() != stored.resolve() and stored.exists():
+                    stored.unlink()
+            except (OSError, ValueError, StopIteration) as exc:
+                failures.append(f"{source.name}: {exc}")
+                failed_paths.append(source)
+        self.pending_report_paths = failed_paths
+        self.initial_reports_list.clear()
+        for failed_path in failed_paths:
+            self.initial_reports_list.addItem(failed_path.name)
+        if self.store.list_source_files(program_id, "report"):
             self.store.update_step(
-                self.program_id, "report", "in_progress",
-                "فایل گزارش در پرونده محلی نگهداری شد؛ بارگذاری در سامانه هنوز انجام نشده است.",
+                program_id, "report", "in_progress",
+                "فایل(های) گزارش از صفحه اول دریافت و در پرونده محلی ذخیره شد(ند)؛ بارگذاری در سامانه هنوز انجام نشده است.",
             )
-        except (OSError, ValueError) as exc:
-            QMessageBox.critical(self, "ذخیره فایل ناموفق", str(exc))
-            return
-        self.refresh_report_files()
-        QMessageBox.information(
-            self, "فایل نگهداری شد",
-            "نسخه اصلی گزارش در پوشه محلی پرونده ذخیره شد. هنوز به سامانه اداره ارسال نشده است."
-        )
+        return failures
 
     def refresh_report_files(self) -> None:
         rows = self.store.list_source_files(self.program_id, "report")
