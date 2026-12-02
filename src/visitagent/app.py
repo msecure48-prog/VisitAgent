@@ -368,6 +368,8 @@ class ProgramWorkflowDialog(QDialog):
         self.setWindowTitle("پرونده برنامه و مراحل اجرا")
         self.resize(820, 620)
         self.step_preferences = self.store.get_step_preferences(self.program_id)
+        self.progress_label = QLabel()
+        self.progress_label.setObjectName("workflowProgressLabel")
         self.step_table = QTableWidget(0, 3)
         self.step_table.setHorizontalHeaderLabels(["مرحله", "وضعیت", "شرح / نتیجه"])
         self.step_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -549,6 +551,7 @@ class ProgramWorkflowDialog(QDialog):
         self.personnel_box.setLayout(personnel_layout)
         layout = QVBoxLayout()
         layout.addWidget(QLabel("هفت مرحله پرونده — وضعیت‌ها به‌صورت محلی ذخیره می‌شوند."))
+        layout.addWidget(self.progress_label)
         layout.addWidget(self.step_table)
         layout.addWidget(organization_box)
         layout.addWidget(save_organization, alignment=Qt.AlignmentFlag.AlignLeft)
@@ -1073,6 +1076,24 @@ class ProgramWorkflowDialog(QDialog):
     def refresh(self) -> None:
         names = dict(WORKFLOW_STEPS)
         steps = self.store.list_steps(self.program_id)
+        total_steps = len(steps)
+        resolved_steps = sum(
+            1 for step in steps
+            if step["status"] in {"completed", "skipped"}
+        )
+        current_index = next(
+            (
+                index for index, step in enumerate(steps, start=1)
+                if step["status"] not in {"completed", "skipped"}
+            ),
+            total_steps,
+        )
+        remaining_steps = total_steps - resolved_steps
+        self.progress_label.setText(
+            f"پیشرفت پرونده: {resolved_steps} از {total_steps} مرحله تعیین‌تکلیف‌شده"
+            f"  |  مرحله جاری: {current_index} از {total_steps}"
+            f"  |  باقی‌مانده: {remaining_steps}"
+        )
         self.step_table.setRowCount(len(steps))
         for index, step in enumerate(steps):
             values = (
