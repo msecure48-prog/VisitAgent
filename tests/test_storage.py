@@ -439,3 +439,57 @@ def test_report_html_is_rtl_and_contains_filtered_program_values(tmp_path):
     assert "direction:rtl" in html
     assert "گزارش برنامه‌های بازدید و بازرسی" in html
     assert "TEST-001" in html
+
+def test_program_step_preferences_defaults_and_persist(tmp_path):
+    database = tmp_path / "visitagent.sqlite3"
+    store = LocalStore(database)
+    program_id = make_program(store)
+    expected = {
+        "organization": True, "group": True, "review": True,
+        "agreements": True, "commendations": False,
+        "discipline": False, "report": True,
+    }
+    assert store.get_step_preferences(program_id) == expected
+    reopened = LocalStore(database)
+    assert reopened.get_step_preferences(program_id) == expected
+
+
+def test_program_step_preferences_skip_disabled_and_restore_enabled(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    program_id = make_program(store)
+    preferences = store.get_step_preferences(program_id)
+    preferences["agreements"] = False
+    store.set_step_preferences(program_id, preferences)
+    agreement_step = next(
+        row for row in store.list_steps(program_id)
+        if row["step_key"] == "agreements"
+    )
+    assert agreement_step["status"] == "skipped"
+    assert agreement_step["details"] == "غیرفعال توسط کاربر"
+    try:
+        store.update_step(program_id, "agreements", "completed")
+    except ValueError as exc:
+        assert "disabled" in str(exc)
+    else:
+        raise AssertionError("Disabled sections must not be marked completed.")
+    preferences["agreements"] = True
+    store.set_step_preferences(program_id, preferences)
+    agreement_step = next(
+        row for row in store.list_steps(program_id)
+        if row["step_key"] == "agreements"
+    )
+    assert agreement_step["status"] == "pending"
+
+
+def test_visit_review_remains_skipped_even_when_enabled(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    program_id = store.create_program(
+        "VISIT-PREF", visitor_unit="الف", visited_unit="ب",
+        start_date="1405/09/12", end_date="1405/09/13",
+        program_type="بازدید", inspection_type="بازدید عادی",
+    )
+    preferences = store.get_step_preferences(program_id)
+    assert preferences["review"] is True
+    review_step = next(row for row in store.list_steps(program_id) if row["step_key"] == "review")
+    assert review_step["status"] == "skipped"
+
