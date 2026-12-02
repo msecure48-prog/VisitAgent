@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -395,6 +397,32 @@ class ProgramWorkflowDialog(QDialog):
             "۶. تنبیهات", "discipline", 116
         )
 
+        self.report_box = QGroupBox("۷. گزارش")
+        report_layout = QVBoxLayout()
+        report_hint = QLabel(
+            "فایل اصلی گزارش در پرونده محلی نگهداری می‌شود. این کار هنوز به معنی بارگذاری در سامانه اداره نیست."
+        )
+        report_hint.setWordWrap(True)
+        report_layout.addWidget(report_hint)
+        self.report_table = QTableWidget(0, 3)
+        self.report_table.setHorizontalHeaderLabels(
+            ["نام فایل", "نوع", "مسیر ذخیره‌شده"]
+        )
+        self.report_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.report_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.report_table.horizontalHeader().setStretchLastSection(True)
+        report_layout.addWidget(self.report_table)
+        report_actions = QHBoxLayout()
+        add_report = QPushButton("انتخاب و نگهداری فایل گزارش")
+        add_report.clicked.connect(self.add_report_file)
+        delete_report = QPushButton("حذف فایل انتخاب‌شده از پرونده")
+        delete_report.clicked.connect(self.delete_report_file)
+        report_actions.addWidget(add_report)
+        report_actions.addWidget(delete_report)
+        report_actions.addStretch(1)
+        report_layout.addLayout(report_actions)
+        self.report_box.setLayout(report_layout)
+
         self.personnel_table = QTableWidget(0, 1)
         self.personnel_table.setHorizontalHeaderLabels(["شماره پرسنلی اعضای گروه"])
         self.personnel_table.horizontalHeader().setStretchLastSection(True)
@@ -418,6 +446,7 @@ class ProgramWorkflowDialog(QDialog):
         layout.addWidget(self.agreements_box)
         layout.addWidget(self.commendations_box)
         layout.addWidget(self.discipline_box)
+        layout.addWidget(self.report_box)
         form = QFormLayout()
         form.addRow("وضعیت جدید:", self.status_input)
         form.addRow("شرح / نتیجه:", self.detail_input)
@@ -750,6 +779,109 @@ class ProgramWorkflowDialog(QDialog):
             self.store.delete_agreement(agreement_id)
             self.refresh_agreements()
 
+    def _report_extensions(self) -> set[str]:
+        program = self.store.get_program(self.program_id)
+        if program and program["program_type"] == "بازدید":
+            return {".jpg", ".jpeg", ".png", ".tif", ".tiff"}
+        return {
+            ".doc", ".docx", ".xls", ".xlsx", ".pdf",
+            ".jpg", ".jpeg", ".png", ".tif", ".tiff",
+        }
+
+    def add_report_file(self) -> None:
+        program = self.store.get_program(self.program_id)
+        if program is None:
+            QMessageBox.warning(self, "پرونده پیدا نشد", "برنامه موردنظر وجود ندارد.")
+            return
+        extensions = self._report_extensions()
+        if program["program_type"] == "بازدید":
+            file_filter = "تصویر گزارش (*.jpg *.jpeg *.png *.tif *.tiff)"
+        else:
+            file_filter = (
+                "فایل گزارش (*.doc *.docx *.xls *.xlsx *.pdf "
+                "*.jpg *.jpeg *.png *.tif *.tiff)"
+            )
+        selected, _ = QFileDialog.getOpenFileName(
+            self, "انتخاب فایل اصلی گزارش", "", file_filter
+        )
+        if not selected:
+            return
+        source = Path(selected)
+        if source.suffix.lower() not in extensions:
+            QMessageBox.warning(self, "نوع فایل نامعتبر", "پسوند این فایل برای این نوع برنامه مجاز نیست.")
+            return
+        try:
+            digest = hashlib.sha256(source.read_bytes()).hexdigest()
+            report_dir = self.store.database_path.parent / "Programs" / str(self.program_id) / "Reports"
+            report_dir.mkdir(parents=True, exist_ok=True)
+            stored = report_dir / f"{digest[:16]}_{source.name}"
+            if not stored.exists():
+                shutil.copy2(source, stored)
+            file_id = self.store.add_source_file(
+                self.program_id, source.name, str(stored), "report", digest
+            )
+            self.store.update_step(
+                self.program_id, "report", "in_progress",
+                "فایل گزارش در پرونده محلی نگهداری شد؛ بارگذاری در سامانه هنوز انجام نشده است.",
+            )
+        except (OSError, ValueError) as exc:
+            QMessageBox.critical(self, "ذخیره فایل ناموفق", str(exc))
+            return
+        self.refresh_report_files()
+        QMessageBox.information(
+            self, "فایل نگهداری شد",
+            "نسخه اصلی گزارش در پوشه محلی پرونده ذخیره شد. هنوز به سامانه اداره ارسال نشده است."
+        )
+
+    def refresh_report_files(self) -> None:
+        rows = self.store.list_source_files(self.program_id, "report")
+        self.report_table.setRowCount(len(rows))
+        for index, record in enumerate(rows):
+            values = (
+                record["original_name"],
+                Path(record["original_name"]).suffix.lower(),
+                record["stored_path"],
+            )
+            for column, value in enumerate(values):
+                item = QTableWidgetItem(str(value))
+                if column == 0:
+                    item.setData(Qt.ItemDataRole.UserRole, record["id"])
+                self.report_table.setItem(index, column, item)
+
+    def delete_report_file(self) -> None:
+        row = self.report_table.currentRow()
+        if row < 0:
+            QMessageBox.information(self, "انتخاب فایل", "ابتدا یک فایل گزارش را انتخاب کنید.")
+            return
+        item = self.report_table.item(row, 0)
+        if item is None:
+            return
+        file_id = int(item.data(Qt.ItemDataRole.UserRole))
+        records = self.store.list_source_files(self.program_id, "report")
+        record = next((entry for entry in records if entry["id"] == file_id), None)
+        if record is None:
+            self.refresh_report_files()
+            return
+        answer = QMessageBox.question(
+            self, "تأیید حذف", "فایل گزارش از پرونده محلی حذف شود؟",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            stored_path = Path(record["stored_path"]).resolve()
+            report_root = (
+                self.store.database_path.parent / "Programs" / str(self.program_id) / "Reports"
+            ).resolve()
+            if stored_path.is_relative_to(report_root) and stored_path.is_file():
+                stored_path.unlink()
+            self.store.delete_source_file(file_id)
+        except OSError as exc:
+            QMessageBox.warning(self, "حذف ناموفق", str(exc))
+            return
+        self.refresh_report_files()
+
     def refresh(self) -> None:
         names = dict(WORKFLOW_STEPS)
         steps = self.store.list_steps(self.program_id)
@@ -768,6 +900,7 @@ class ProgramWorkflowDialog(QDialog):
         self.refresh_review_targets()
         self.refresh_agreements()
         self.refresh_personnel_actions()
+        self.refresh_report_files()
         people = self.store.list_personnel(self.program_id, "group")
         self.personnel_table.setRowCount(len(people))
         for index, code in enumerate(people):
