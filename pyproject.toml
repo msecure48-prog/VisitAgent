@@ -13,9 +13,6 @@ dependencies = [
   "playwright>=1.50,<2",
   "openpyxl>=3.1,<4",
   "python-docx>=1.1,<2",
-  "PyMuPDF>=1.25,<2",
-  "Pillow>=11,<13",
-  "python-pptx>=1.0,<2",
 ]
 
 [project.optional-dependencies]
