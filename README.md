@@ -72,7 +72,9 @@ A GitHub Actions workflow runs tests and creates a Windows x64 PyInstaller folde
 - If the D: location is unavailable, it falls back to `%USERPROFILE%\AppData\Local\VisitAgent\Data`.
 - Each program receives seven local workflow checkpoints: organization, group, review, agreements, commendations, discipline, and report.
 - The organization section stores travel mode, supervision duration, and optional distance.
+- Commendation and discipline records are stored independently from the group roster, with their article number, personnel code, issuer/approver, and reason.
 - Group personnel codes are stored per program and role, with duplicate prevention and edit/delete operations.
+- Commendation and discipline records can be added, edited, and deleted locally. Commendations use article 113 and discipline uses article 116; issuer/approver defaults to «فرمانده» and the reason is required.
 - Agreements can be added, edited, and deleted locally. Follow-up defaults to "no" and can be changed per agreement.
 - The agreement UI accepts manual descriptions and can import DOCX tables after showing a confirmation preview. It reads only the explicitly labeled «شرح توافق» column; executing-unit and deadline columns are ignored. Imported items default to no follow-up.
 - Inspection programs can store a review target and checklist rows locally. Score is validated from 0 to 100 and execution quality from 0 to 4; own/superior rank values are preserved as text because their exact portal rules have not yet been confirmed.
