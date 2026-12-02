@@ -11,10 +11,19 @@ from visitagent.storage import LocalStore
 
 
 def data_directory() -> Path:
-    """Return a writable per-user data directory, not the install directory."""
-    base = Path.home() / "AppData" / "Local" / "VisitAgent" / "Data"
-    base.mkdir(parents=True, exist_ok=True)
-    return base
+    """Prefer the agreed D-drive data folder; fall back to the user profile."""
+    preferred = Path("D:/VisitAgent/Data")
+    fallback = Path.home() / "AppData" / "Local" / "VisitAgent" / "Data"
+    for candidate in (preferred, fallback):
+        try:
+            candidate.mkdir(parents=True, exist_ok=True)
+            probe = candidate / ".write_test"
+            probe.write_text("ok", encoding="utf-8")
+            probe.unlink()
+            return candidate
+        except OSError:
+            continue
+    raise OSError("VisitAgent cannot find a writable local data directory.")
 
 
 class MainWindow(QMainWindow):
