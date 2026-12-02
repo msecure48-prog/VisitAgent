@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QMainWindow,
+    QScrollArea,
     QDialog,
     QDoubleSpinBox,
     QFileDialog,
@@ -595,8 +596,15 @@ class ProgramWorkflowDialog(QDialog):
         layout.addLayout(form)
         layout.addWidget(save_step, alignment=Qt.AlignmentFlag.AlignLeft)
         layout.addWidget(self.personnel_box)
-        self.setLayout(layout)
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        content_widget = QWidget()
+        content_widget.setLayout(layout)
+        scroll_area = QScrollArea()
+        scroll_area.setWidgetResizable(True)
+        scroll_area.setWidget(content_widget)
+        dialog_layout = QVBoxLayout(self)
+        dialog_layout.setContentsMargins(10, 10, 10, 10)
+        dialog_layout.addWidget(scroll_area)
         saved_organization = self.store.get_organization(self.program_id)
         if saved_organization is not None:
             self.travel_mode_input.setCurrentText(saved_organization["travel_mode"])
