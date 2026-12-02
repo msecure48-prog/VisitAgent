@@ -52,3 +52,32 @@ def extract_agreement_descriptions(path: str | Path) -> list[str]:
             "No non-empty «شرح توافق» column was found in the DOCX tables."
         )
     return descriptions
+
+
+def extract_review_document_text(path: str | Path) -> str:
+    """Extract raw paragraphs and table cells from a review DOCX without guessing field mappings.
+
+    This is a safe preview stage only. It does not interpret scores, descriptions,
+    or checklist columns and does not register anything in the local database.
+    """
+    source = Path(path)
+    if source.suffix.lower() != ".docx":
+        raise ValueError("Only .docx files are supported for review-document preview.")
+    if not source.is_file():
+        raise FileNotFoundError(source)
+
+    document = Document(source)
+    parts: list[str] = []
+    for block in document.iter_inner_content():
+        if hasattr(block, "rows"):
+            for row in block.rows:
+                cells = [" ".join(cell.text.split()) for cell in row.cells]
+                if any(cells):
+                    parts.append(" | ".join(cells))
+        else:
+            paragraph = " ".join(block.text.split())
+            if paragraph:
+                parts.append(paragraph)
+    if not parts:
+        raise ValueError("No readable text or table content was found in the review DOCX.")
+    return "\n".join(parts)
