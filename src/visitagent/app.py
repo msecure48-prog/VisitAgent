@@ -28,12 +28,14 @@ from PySide6.QtWidgets import (
     QTabWidget,
     QTableWidget,
     QTableWidgetItem,
+    QTextEdit,
     QVBoxLayout,
     QWidget,
 )
 
 from visitagent.storage import LocalStore, WORKFLOW_STEPS
 from visitagent.document_reader import extract_agreement_descriptions
+from visitagent.document_extractor import extract_document
 from visitagent.reports import ReportDialog
 from visitagent.theme import apply_application_theme, decorate_window
 
@@ -452,10 +454,13 @@ class ProgramWorkflowDialog(QDialog):
         self.report_table.horizontalHeader().setStretchLastSection(True)
         report_layout.addWidget(self.report_table)
         report_actions = QHBoxLayout()
+        preview_report = QPushButton("پیش‌نمایش و استخراج اطلاعات")
+        preview_report.clicked.connect(self.preview_document_extraction)
         add_report = QPushButton("انتخاب و نگهداری فایل گزارش")
         add_report.clicked.connect(self.add_report_file)
         delete_report = QPushButton("حذف فایل انتخاب‌شده از پرونده")
         delete_report.clicked.connect(self.delete_report_file)
+        report_actions.addWidget(preview_report)
         report_actions.addWidget(add_report)
         report_actions.addWidget(delete_report)
         report_actions.addStretch(1)
@@ -843,6 +848,52 @@ class ProgramWorkflowDialog(QDialog):
         if answer == QMessageBox.StandardButton.Yes:
             self.store.delete_agreement(agreement_id)
             self.refresh_agreements()
+
+    def preview_document_extraction(self) -> None:
+        """Show extracted document content for review; never submits or stores it."""
+        selected, _ = QFileDialog.getOpenFileName(
+            self,
+            "انتخاب فایل برای پیش‌نمایش استخراج",
+            "",
+            "اسناد و تصاویر پشتیبانی‌شده (*.docx *.xlsx *.pptx *.pdf "
+            "*.jpg *.jpeg *.png *.tif *.tiff *.bmp)",
+        )
+        if not selected:
+            return
+        try:
+            result = extract_document(selected)
+        except Exception as exc:
+            QMessageBox.warning(self, "استخراج ناموفق", str(exc))
+            return
+
+        preview = QDialog(self)
+        preview.setWindowTitle(f"پیش‌نمایش استخراج - {Path(selected).name}")
+        preview.resize(850, 620)
+        layout = QVBoxLayout(preview)
+        summary = QLabel(
+            f"نوع فایل: {result.file_type} | بخش‌ها: {len(result.sections)}"
+        )
+        layout.addWidget(summary)
+        if result.warnings:
+            warning = QLabel("\\n".join(result.warnings))
+            warning.setWordWrap(True)
+            warning.setStyleSheet("color: #b45309;")
+            layout.addWidget(warning)
+        if result.needs_ocr:
+            ocr_note = QLabel(
+                "این فایل یا بخشی از آن به OCR نیاز دارد. موتور OCR فارسی هنوز به برنامه افزوده نشده است."
+            )
+            ocr_note.setWordWrap(True)
+            layout.addWidget(ocr_note)
+        content = QTextEdit()
+        content.setReadOnly(True)
+        content.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        content.setPlainText(result.text or "متن قابل استخراجی یافت نشد.")
+        layout.addWidget(content)
+        close_button = QPushButton("بستن پیش‌نمایش")
+        close_button.clicked.connect(preview.accept)
+        layout.addWidget(close_button)
+        preview.exec()
 
     def _report_extensions(self) -> set[str]:
         program = self.store.get_program(self.program_id)
