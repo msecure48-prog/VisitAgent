@@ -20,7 +20,7 @@ VisitAgent is an offline-first Windows desktop application intended to help prep
 - Enter program code, visitor/visited units, dates, program type, visit/inspection type, and personnel codes.
 - Read source documents and let the operator review extracted values before any portal submission.
 - Handle inspection checklist rows in batches of five, verifying each save.
-- For visit programs, the local report section accepts scanned image files; for inspection programs, it accepts common Word, Excel, PDF, and image files. The original file is copied into that program's local folder and indexed by SHA-256. Portal upload is not implemented yet.
+- For visit programs, the local report section accepts scanned image files; for inspection programs, it accepts common Word, Excel, PowerPoint, PDF, and image files. The original file is copied into that program's local folder and indexed by SHA-256. Portal upload is not implemented yet.
 - Generate searchable reports with combined filters and Excel/PDF export.
 - Stop safely on an uncertain or failed portal step; never assume a submission succeeded without checking the portal state.
 
@@ -75,7 +75,7 @@ A GitHub Actions workflow runs tests and creates a Windows x64 PyInstaller folde
 - Commendation and discipline records are stored independently from the group roster, with their article number, personnel code, issuer/approver, and reason.
 - Group personnel codes are stored per program and role, with duplicate prevention and edit/delete operations.
 - Commendation and discipline records can be added, edited, and deleted locally. Commendations use article 113 and discipline uses article 116; issuer/approver defaults to «فرمانده» and the reason is required.
-- Report files are copied into a per-program folder under the local Data directory and indexed in SQLite with a SHA-256 digest. Duplicate report content is detected within the same program. Visit programs accept scanned images; inspection programs accept common Word, Excel, PDF, and image files. Local storage does not mean the file was uploaded to the intranet portal.
+- Report files are copied into a per-program folder under the local Data directory and indexed in SQLite with a SHA-256 digest. Duplicate report content is detected within the same program. Visit programs accept scanned images; inspection programs accept common Word, Excel, PowerPoint, PDF, and image files. Local storage does not mean the file was uploaded to the intranet portal.
 - Agreements can be added, edited, and deleted locally. Follow-up defaults to "no" and can be changed per agreement.
 - The agreement UI accepts manual descriptions and can import DOCX tables after showing a confirmation preview. It reads only the explicitly labeled «شرح توافق» column; executing-unit and deadline columns are ignored. Imported items default to no follow-up.
 - Inspection programs can store a review target and checklist rows locally. Score is validated from 0 to 100 and execution quality from 0 to 4; own/superior rank values are preserved as text because their exact portal rules have not yet been confirmed.
