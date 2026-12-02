@@ -150,3 +150,64 @@ def test_personnel_edit_rejects_duplicate_code(tmp_path):
         assert "already registered" in str(exc)
     else:
         raise AssertionError("Editing to an existing personnel code must fail.")
+
+
+def test_review_target_and_checklist_are_persisted(tmp_path):
+    database = tmp_path / "visitagent.sqlite3"
+    store = LocalStore(database)
+    program_id = make_program(store)
+    target_id = store.add_review_target(program_id, "PERSON-01", "1405/09/13")
+    store.add_review_item(
+        target_id, "متن بند بازبینه", 90, 3.8,
+        own_rank="10", superior_rank="0", notes="توضیحات نمونه", item_order=1,
+    )
+
+    reopened = LocalStore(database)
+    targets = reopened.list_review_targets(program_id)
+    assert len(targets) == 1
+    assert targets[0]["target_code"] == "PERSON-01"
+    items = reopened.list_review_items(target_id)
+    assert len(items) == 1
+    assert items[0]["score"] == 90
+    assert items[0]["execution_quality"] == 3.8
+    assert items[0]["own_rank"] == "10"
+    assert items[0]["superior_rank"] == "0"
+
+
+def test_visit_program_cannot_have_review_target(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    program_id = store.create_program(
+        "VISIT-002", visitor_unit="الف", visited_unit="ب",
+        start_date="1405/09/12", end_date="1405/09/13",
+        program_type="بازدید", inspection_type="بازدید عادی",
+    )
+    try:
+        store.add_review_target(program_id, "PERSON-02", "1405/09/13")
+    except ValueError as exc:
+        assert "do not have a review target" in str(exc)
+    else:
+        raise AssertionError("Visit programs must not create review targets.")
+
+
+def test_review_date_must_equal_program_end_date(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    program_id = make_program(store)
+    try:
+        store.add_review_target(program_id, "PERSON-03", "1405/09/12")
+    except ValueError as exc:
+        assert "program end date" in str(exc)
+    else:
+        raise AssertionError("Review date must match the program end date.")
+
+
+def test_review_item_validates_score_and_quality(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    program_id = make_program(store)
+    target_id = store.add_review_target(program_id, "PERSON-04", "1405/09/13")
+    for score, quality in [(-1, 2), (101, 2), (50, -0.1), (50, 4.1)]:
+        try:
+            store.add_review_item(target_id, "بند", score, quality)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid review score or quality must be rejected.")
