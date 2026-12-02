@@ -35,7 +35,7 @@ def extract_agreement_descriptions(path: str | Path) -> list[str]:
         column_index = next(
             (
                 index for index, cell in enumerate(header_cells)
-                if "شرح توافق" in _normalize_header(cell.text)
+                if "شرحتوافق" in _normalize_header(cell.text)
             ),
             None,
         )
