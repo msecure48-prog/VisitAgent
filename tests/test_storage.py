@@ -525,3 +525,55 @@ def test_report_step_cannot_be_completed_before_verified_portal_upload(tmp_path)
         )
     steps = {row["step_key"]: row for row in store.list_steps(program_id)}
     assert steps["report"]["status"] == "pending"
+
+
+def test_group_step_cannot_be_completed_without_saved_members(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    program_id = make_program(store)
+    try:
+        store.update_step(program_id, "group", "completed")
+    except ValueError as exc:
+        assert "at least one saved group member" in str(exc)
+    else:
+        raise AssertionError("An empty group must not be marked completed.")
+
+    store.add_personnel(program_id, "12345", "group")
+    store.update_step(program_id, "group", "completed")
+    steps = {row["step_key"]: row for row in store.list_steps(program_id)}
+    assert steps["group"]["status"] == "completed"
+
+
+def test_inspection_review_step_requires_five_saved_checklist_items(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    program_id = make_program(store)
+    target_id = store.add_review_target(program_id, "REV-01", "1405/09/13")
+
+    for index in range(4):
+        store.add_review_item(
+            target_id, f"بند {index + 1}", 90, 3.8, "۱۰", "۰", "", index + 1
+        )
+    try:
+        store.update_step(program_id, "review", "completed")
+    except ValueError as exc:
+        assert "at least five checklist items" in str(exc)
+    else:
+        raise AssertionError("Four review items must not complete the inspection review.")
+
+    store.add_review_item(
+        target_id, "بند پنجم", 90, 3.8, "۱۰", "۰", "", 5
+    )
+    store.update_step(program_id, "review", "completed")
+    steps = {row["step_key"]: row for row in store.list_steps(program_id)}
+    assert steps["review"]["status"] == "completed"
+
+
+def test_visit_review_can_be_skipped_without_review_data(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    program_id = store.create_program(
+        "VISIT-REVIEW", visitor_unit="الف", visited_unit="ب",
+        start_date="1405/09/12", end_date="1405/09/13",
+        program_type="بازدید", inspection_type="بازدید عادی",
+    )
+    store.update_step(program_id, "review", "skipped", "برای بازدید لازم نیست")
+    steps = {row["step_key"]: row for row in store.list_steps(program_id)}
+    assert steps["review"]["status"] == "skipped"
