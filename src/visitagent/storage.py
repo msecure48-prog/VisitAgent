@@ -430,11 +430,6 @@ class LocalStore:
                    VALUES (?, ?, ?, ?, ?, ?)""",
                 (program_id, action_type, code, article, issuer_value, reason_value),
             )
-            connection.execute(
-                """INSERT OR IGNORE INTO personnel (program_id, personnel_code, role)
-                   VALUES (?, ?, ?)""",
-                (program_id, code, action_type),
-            )
             return int(cursor.lastrowid)
 
     def list_personnel_actions(
