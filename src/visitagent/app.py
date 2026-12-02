@@ -106,7 +106,9 @@ class MainWindow(QMainWindow):
         return page
 
     def open_reports(self) -> None:
-        ReportDialog(self.store, self).exec()
+        dialog = ReportDialog(self.store, self)
+        decorate_window(dialog)
+        dialog.exec()
 
     def _build_entry_tab(self) -> QWidget:
         page = QWidget()
@@ -504,6 +506,7 @@ class ProgramWorkflowDialog(QDialog):
             self.distance_input.setValue(saved_organization["distance_km"] or 0)
         self._apply_step_preferences()
         self.refresh()
+        decorate_window(self)
 
     def _apply_step_preferences(self) -> None:
         """Hide disabled section editors and keep them out of the workflow."""
