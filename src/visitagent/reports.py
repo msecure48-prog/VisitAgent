@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from html import escape
 from pathlib import Path
 from typing import Iterable
 
@@ -9,6 +10,8 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QFont, QTextDocument
+from PySide6.QtPrintSupport import QPrintDialog, QPrinter
 from PySide6.QtWidgets import (
     QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
     QLineEdit, QMessageBox, QPushButton, QTableWidget, QTableWidgetItem,
@@ -64,6 +67,38 @@ def export_reports_to_excel(rows: Iterable[object], destination: str | Path) -> 
     return output
 
 
+def build_report_html(rows: Iterable[object]) -> str:
+    """Create an RTL HTML table for PDF export and printing."""
+    headers = "".join(f"<th>{escape(title)}</th>" for _, title in REPORT_COLUMNS)
+    body_rows = []
+    for record in rows:
+        cells = "".join(
+            f"<td>{escape(str(record[key] or ''))}</td>"
+            for key, _ in REPORT_COLUMNS
+        )
+        body_rows.append(f"<tr>{cells}</tr>")
+    body = "".join(body_rows) or (
+        f'<tr><td colspan="{len(REPORT_COLUMNS)}">موردی برای نمایش وجود ندارد</td></tr>'
+    )
+    return (
+        "<html><head><meta charset='utf-8'><style>"
+        "body{direction:rtl;font-family:Tahoma,sans-serif;font-size:9pt;}"
+        "h2{text-align:center;}table{width:100%;border-collapse:collapse;}"
+        "th,td{border:1px solid #777;padding:5px;text-align:right;vertical-align:top;}"
+        "th{background:#dce6f1;font-weight:bold;}tr{page-break-inside:avoid;}"
+        "</style></head><body><h2>گزارش برنامه‌های بازدید و بازرسی</h2>"
+        f"<table><thead><tr>{headers}</tr></thead><tbody>{body}</tbody></table>"
+        "</body></html>"
+    )
+
+
+def create_report_document(rows: Iterable[object]) -> QTextDocument:
+    document = QTextDocument()
+    document.setDefaultFont(QFont("Tahoma", 8))
+    document.setHtml(build_report_html(rows))
+    return document
+
+
 class ReportDialog(QDialog):
     """Combined filters and export for locally stored program records."""
 
@@ -112,10 +147,16 @@ class ReportDialog(QDialog):
         clear.clicked.connect(self.clear_filters)
         export = QPushButton("خروجی Excel")
         export.clicked.connect(self.export_excel)
+        export_pdf = QPushButton("خروجی PDF")
+        export_pdf.clicked.connect(self.export_pdf)
+        print_button = QPushButton("چاپ گزارش")
+        print_button.clicked.connect(self.print_report)
         actions = QHBoxLayout()
         actions.addWidget(search)
         actions.addWidget(clear)
         actions.addWidget(export)
+        actions.addWidget(export_pdf)
+        actions.addWidget(print_button)
         actions.addStretch(1)
         self.count_label = QLabel("برای نمایش گزارش، فیلترها را اعمال کنید.")
         layout = QVBoxLayout()
@@ -155,6 +196,39 @@ class ReportDialog(QDialog):
         self.program_type.setCurrentIndex(0)
         self.status_filter.setCurrentIndex(0)
         self.search()
+
+
+    def export_pdf(self) -> None:
+        if not self.rows:
+            QMessageBox.information(self, "گزارش خالی", "برای خروجی گرفتن، ابتدا باید نتیجه‌ای وجود داشته باشد.")
+            return
+        destination, _ = QFileDialog.getSaveFileName(
+            self, "ذخیره گزارش PDF", "گزارش برنامه‌ها.pdf", "PDF (*.pdf)"
+        )
+        if not destination:
+            return
+        if not destination.lower().endswith(".pdf"):
+            destination += ".pdf"
+        printer = QPrinter(QPrinter.PrinterMode.HighResolution)
+        printer.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
+        printer.setOutputFileName(destination)
+        document = create_report_document(self.rows)
+        try:
+            document.print(printer)
+        except Exception as exc:
+            QMessageBox.critical(self, "ساخت PDF ناموفق", str(exc))
+            return
+        QMessageBox.information(self, "گزارش آماده شد", f"گزارش PDF ذخیره شد:\\n{destination}")
+
+    def print_report(self) -> None:
+        if not self.rows:
+            QMessageBox.information(self, "گزارش خالی", "گزارشی برای چاپ وجود ندارد.")
+            return
+        printer = QPrinter(QPrinter.PrinterMode.HighResolution)
+        dialog = QPrintDialog(printer, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        create_report_document(self.rows).print(printer)
 
     def export_excel(self) -> None:
         if not self.rows:
