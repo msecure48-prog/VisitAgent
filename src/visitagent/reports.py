@@ -12,6 +12,8 @@ from openpyxl.utils import get_column_letter
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont, QTextDocument
 from PySide6.QtPrintSupport import QPrintDialog, QPrinter
+from PySide6.QtWidgets import QPageLayout
+from PySide6.QtPrintSupport import QPrintDialog, QPrinter
 from PySide6.QtWidgets import (
     QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
     QLineEdit, QMessageBox, QPushButton, QTableWidget, QTableWidgetItem,
@@ -211,6 +213,7 @@ class ReportDialog(QDialog):
             destination += ".pdf"
         printer = QPrinter(QPrinter.PrinterMode.HighResolution)
         printer.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
+        printer.setPageOrientation(QPageLayout.Orientation.Landscape)
         printer.setOutputFileName(destination)
         document = create_report_document(self.rows)
         try:
@@ -225,6 +228,7 @@ class ReportDialog(QDialog):
             QMessageBox.information(self, "گزارش خالی", "گزارشی برای چاپ وجود ندارد.")
             return
         printer = QPrinter(QPrinter.PrinterMode.HighResolution)
+        printer.setPageOrientation(QPageLayout.Orientation.Landscape)
         dialog = QPrintDialog(printer, self)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
