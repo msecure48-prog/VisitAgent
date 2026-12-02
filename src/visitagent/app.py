@@ -306,6 +306,15 @@ class ProgramWorkflowDialog(QDialog):
         self.personnel_table.horizontalHeader().setStretchLastSection(True)
         add_person = QPushButton("افزودن عضو گروه")
         add_person.clicked.connect(self.add_group_member)
+        edit_person = QPushButton("ویرایش شماره انتخاب‌شده")
+        edit_person.clicked.connect(self.edit_group_member)
+        delete_person = QPushButton("حذف عضو انتخاب‌شده")
+        delete_person.clicked.connect(self.delete_group_member)
+        personnel_actions = QHBoxLayout()
+        personnel_actions.addWidget(add_person)
+        personnel_actions.addWidget(edit_person)
+        personnel_actions.addWidget(delete_person)
+        personnel_actions.addStretch(1)
         layout = QVBoxLayout()
         layout.addWidget(QLabel("هفت مرحله پرونده — وضعیت‌ها به‌صورت محلی ذخیره می‌شوند."))
         layout.addWidget(self.step_table)
@@ -318,7 +327,7 @@ class ProgramWorkflowDialog(QDialog):
         layout.addWidget(save_step, alignment=Qt.AlignmentFlag.AlignLeft)
         layout.addWidget(QLabel("اعضای گروه"))
         layout.addWidget(self.personnel_table)
-        layout.addWidget(add_person, alignment=Qt.AlignmentFlag.AlignLeft)
+        layout.addLayout(personnel_actions)
         self.setLayout(layout)
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         saved_organization = self.store.get_organization(self.program_id)
@@ -388,6 +397,45 @@ class ProgramWorkflowDialog(QDialog):
             QMessageBox.critical(self, "ذخیره ناموفق", str(exc))
             return
         self.detail_input.clear()
+        self.refresh()
+
+    def selected_group_code(self) -> str | None:
+        row = self.personnel_table.currentRow()
+        if row < 0:
+            QMessageBox.information(self, "انتخاب عضو", "ابتدا یک عضو گروه را انتخاب کنید.")
+            return None
+        item = self.personnel_table.item(row, 0)
+        return item.text() if item is not None else None
+
+    def edit_group_member(self) -> None:
+        old_code = self.selected_group_code()
+        if old_code is None:
+            return
+        new_code, accepted = QInputDialog.getText(
+            self, "ویرایش عضو گروه", "شماره پرسنلی جدید:", text=old_code
+        )
+        if not accepted:
+            return
+        try:
+            self.store.update_personnel(self.program_id, old_code, new_code, "group")
+        except ValueError as exc:
+            QMessageBox.warning(self, "ویرایش ناموفق", str(exc))
+            return
+        self.refresh()
+
+    def delete_group_member(self) -> None:
+        code = self.selected_group_code()
+        if code is None:
+            return
+        answer = QMessageBox.question(
+            self, "تأیید حذف",
+            f"عضو با شماره پرسنلی {code} از این پرونده حذف شود؟",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        self.store.delete_personnel(self.program_id, code, "group")
         self.refresh()
 
     def add_group_member(self) -> None:
