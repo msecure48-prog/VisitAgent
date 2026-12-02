@@ -18,9 +18,9 @@ VisitAgent is an offline-first Windows desktop application intended to help prep
 - Create and manage one program or a sequential batch of programs.
 - Save each program and its source files locally so work can resume after the app closes or the intranet disconnects.
 - Enter program code, visitor/visited units, dates, program type, visit/inspection type, and personnel codes.
-- Extract text and tables from DOCX, XLSX, PPTX, and text-based PDF files into a reviewable preview before any portal submission. Scanned PDFs and images are detected and passed to the optional local Tesseract OCR adapter. OCR requires a local Tesseract executable plus the Persian `fas.traineddata` model; these runtime assets are not yet bundled in the Windows artifact.
+- Read Word (`.docx`) files only in the review/review-target and agreements sections. Extracted data is shown for operator confirmation before local registration. The report section does not read or extract file contents.
 - Handle inspection checklist rows in batches of five, verifying each save.
-- For visit programs, the local report section accepts scanned image files; for inspection programs, it accepts common Word, Excel, PowerPoint, PDF, and image files. The original file is copied into that program's local folder and indexed by SHA-256. Portal upload is not implemented yet.
+- Report attachments are selected on the first program-entry screen and assigned to that program. Images, Word, Excel, PowerPoint, PDF, and text files are stored unchanged; no report content is parsed. The file is prepared for the later portal upload step, which is not implemented yet.
 - Generate searchable reports with combined filters and Excel export. PDF export and printing are planned for a later reporting increment.
 - Stop safely on an uncertain or failed portal step; never assume a submission succeeded without checking the portal state.
 
@@ -75,7 +75,7 @@ A GitHub Actions workflow runs tests and creates a Windows x64 PyInstaller folde
 - Commendation and discipline records are stored independently from the group roster, with their article number, personnel code, issuer/approver, and reason.
 - Group personnel codes are stored per program and role, with duplicate prevention and edit/delete operations.
 - Commendation and discipline records can be added, edited, and deleted locally. Commendations use article 113 and discipline uses article 116; issuer/approver defaults to «فرمانده» and the reason is required.
-- Report files are copied into a per-program folder under the local Data directory and indexed in SQLite with a SHA-256 digest. Duplicate report content is detected within the same program. Visit programs accept scanned images; inspection programs accept common Word, Excel, PowerPoint, PDF, and image files. Local storage does not mean the file was uploaded to the intranet portal.
+- Report files are selected on the first program-entry screen, copied unchanged into a per-program folder under the local Data directory, and indexed in SQLite with a SHA-256 digest. Images, Word, Excel, PowerPoint, PDF, and text files are accepted regardless of program type. The report file is never parsed; local storage does not mean it was uploaded to the intranet portal.
 - Agreements can be added, edited, and deleted locally. Follow-up defaults to "no" and can be changed per agreement.
 - The agreement UI accepts manual descriptions and can import DOCX tables after showing a confirmation preview. It reads only the explicitly labeled «شرح توافق» column; executing-unit and deadline columns are ignored. Imported items default to no follow-up.
 - Inspection programs can store a review target and checklist rows locally. Score is validated from 0 to 100 and execution quality from 0 to 4; own/superior rank values are preserved as text because their exact portal rules have not yet been confirmed.
@@ -87,7 +87,7 @@ A GitHub Actions workflow runs tests and creates a Windows x64 PyInstaller folde
 - PySide6 desktop UI
 - SQLite local database
 - Playwright browser automation, after the portal DOM and workflow are inspected
-- Document extraction for DOCX, XLSX, PPTX, and PDF; offline Persian OCR integration is the next implementation increment
+- Word (`.docx`) extraction limited to the review and agreements workflows
 - PyInstaller Windows build
 
 ## Release readiness checklist
@@ -95,7 +95,7 @@ A GitHub Actions workflow runs tests and creates a Windows x64 PyInstaller folde
 - [ ] Inspect and document real intranet portal pages and selectors
 - [ ] Implement and test each portal section against a safe test record
 - [ ] Add robust checkpoints and duplicate-submission protection
-- [ ] Validate DOCX/XLSX/PDF/scanned-image extraction with representative samples
+- [ ] Validate Word extraction for review and agreements with representative samples
 - [ ] Complete combined report filters and Excel/PDF exports
 - [ ] Build and test on Windows 10 x64 without Administrator access
 - [ ] Verify runtime operation with public internet disconnected
