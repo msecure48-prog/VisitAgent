@@ -327,6 +327,33 @@ class LocalStore:
             )
             return int(cursor.lastrowid)
 
+    def add_agreements(
+        self, program_id: int, descriptions: list[str]
+    ) -> int:
+        values = [description.strip() for description in descriptions]
+        if not values or any(not value for value in values):
+            raise ValueError("Agreement descriptions must not be empty.")
+        with self.connect() as connection:
+            exists = connection.execute(
+                "SELECT 1 FROM programs WHERE id = ?", (program_id,)
+            ).fetchone()
+            if exists is None:
+                raise ValueError("Program was not found.")
+            current_count = connection.execute(
+                "SELECT COUNT(*) FROM agreements WHERE program_id = ?",
+                (program_id,),
+            ).fetchone()[0]
+            connection.executemany(
+                """INSERT INTO agreements
+                   (program_id, description, follow_up, item_order)
+                   VALUES (?, ?, 0, ?)""",
+                [
+                    (program_id, description, current_count + index)
+                    for index, description in enumerate(values, start=1)
+                ],
+            )
+            return len(values)
+
     def list_agreements(self, program_id: int) -> list[sqlite3.Row]:
         with self.connect() as connection:
             return connection.execute(
