@@ -57,6 +57,7 @@ def export_reports_to_excel(rows: Iterable[object], destination: str | Path) -> 
             for row in range(2, sheet.max_row + 1)
         )
         sheet.column_dimensions[get_column_letter(index)].width = min(max(values) + 2, 42)
+    sheet.auto_filter.ref = f"A1:{get_column_letter(len(REPORT_COLUMNS))}{sheet.max_row}"
     sheet.row_dimensions[1].height = 28
     output.parent.mkdir(parents=True, exist_ok=True)
     workbook.save(output)
