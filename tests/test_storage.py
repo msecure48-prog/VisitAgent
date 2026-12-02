@@ -250,3 +250,29 @@ def test_agreement_description_is_required_and_delete_works(tmp_path):
     assert store.delete_agreement(agreement_id) is True
     assert store.delete_agreement(agreement_id) is False
     assert store.list_agreements(program_id) == []
+
+
+def test_bulk_agreement_import_is_saved_with_follow_up_disabled(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    program_id = make_program(store)
+    count = store.add_agreements(
+        program_id, ["شرح توافق اول", "شرح توافق دوم"]
+    )
+    rows = store.list_agreements(program_id)
+    assert count == 2
+    assert [row["description"] for row in rows] == [
+        "شرح توافق اول", "شرح توافق دوم"
+    ]
+    assert [row["follow_up"] for row in rows] == [0, 0]
+
+
+def test_bulk_agreement_import_rejects_empty_rows_without_partial_save(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    program_id = make_program(store)
+    try:
+        store.add_agreements(program_id, ["توافق معتبر", "   "])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Bulk import with an empty description must fail.")
+    assert store.list_agreements(program_id) == []
