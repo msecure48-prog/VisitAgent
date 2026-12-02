@@ -220,6 +220,40 @@ class LocalStore:
                 return False
             return True
 
+    def update_personnel(
+        self, program_id: int, old_code: str, new_code: str, role: str = "group"
+    ) -> None:
+        old_value = old_code.strip()
+        new_value = new_code.strip()
+        if not old_value or not new_value:
+            raise ValueError("Personnel codes cannot be empty.")
+        if role not in {"group", "commendation", "discipline"}:
+            raise ValueError(f"Invalid personnel role: {role}")
+        with self.connect() as connection:
+            try:
+                cursor = connection.execute(
+                    """UPDATE personnel SET personnel_code = ?
+                       WHERE program_id = ? AND personnel_code = ? AND role = ?""",
+                    (new_value, program_id, old_value, role),
+                )
+            except sqlite3.IntegrityError as exc:
+                raise ValueError("This personnel code is already registered for this role.") from exc
+            if cursor.rowcount == 0:
+                raise ValueError("Personnel record was not found.")
+
+    def delete_personnel(
+        self, program_id: int, personnel_code: str, role: str = "group"
+    ) -> bool:
+        if role not in {"group", "commendation", "discipline"}:
+            raise ValueError(f"Invalid personnel role: {role}")
+        with self.connect() as connection:
+            cursor = connection.execute(
+                """DELETE FROM personnel
+                   WHERE program_id = ? AND personnel_code = ? AND role = ?""",
+                (program_id, personnel_code.strip(), role),
+            )
+            return cursor.rowcount > 0
+
     def list_personnel(self, program_id: int, role: str = "group") -> list[str]:
         if role not in {"group", "commendation", "discipline"}:
             raise ValueError(f"Invalid personnel role: {role}")
