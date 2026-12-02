@@ -1,4 +1,5 @@
 """Colorful, polished Persian-first theme for VisitAgent."""
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont, QFontDatabase
 from PySide6.QtWidgets import QApplication, QMainWindow, QPushButton, QStyle, QTabWidget
 
@@ -105,7 +106,7 @@ def decorate_window(window: QMainWindow) -> None:
         (("استخراج", "فایل", "گزارش"), QStyle.StandardPixmap.SP_FileIcon),
         (("ویرایش",), QStyle.StandardPixmap.SP_FileDialogDetailedView),
         (("چاپ",), QStyle.StandardPixmap.SP_DialogHelpButton),
-        (("جست‌وجو", "فیلتر"), QStyle.StandardPixmap.SP_FileDialogContentsView),
+        (("جست‌وجو", "فیلتر"), QStyle.StandardPixmap.SP_FileDialogDetailedView),
     )
     for button in window.findChildren(QPushButton):
         label = button.text()
@@ -114,7 +115,7 @@ def decorate_window(window: QMainWindow) -> None:
             if any(word in label for word in words):
                 button.setIcon(style.standardIcon(icon_kind))
                 break
-        button.setCursor(__import__("PySide6.QtCore", fromlist=["Qt"]).Qt.CursorShape.PointingHandCursor)
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
         button.style().unpolish(button)
         button.style().polish(button)
     for tabs in window.findChildren(QTabWidget):
