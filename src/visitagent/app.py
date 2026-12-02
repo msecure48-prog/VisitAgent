@@ -137,6 +137,7 @@ class MainWindow(QMainWindow):
         self.inspection_type_input.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
 
         self.pending_report_paths: list[Path] = []
+        self.pending_report_program_id: int | None = None
         self.step_selection_box = QGroupBox("انتخاب بخش‌هایی که ایجنت باید ثبت کند")
         selection_layout = QVBoxLayout()
         self.step_selection_checks: dict[str, QCheckBox] = {}
@@ -225,6 +226,31 @@ class MainWindow(QMainWindow):
         return page
 
     def save_program(self) -> None:
+        if self.pending_report_program_id is not None:
+            if self.pending_report_paths:
+                retry_failures = self._store_initial_report_files(self.pending_report_program_id)
+                if retry_failures:
+                    QMessageBox.warning(
+                        self, "انتقال فایل ناموفق",
+                        "ابتدا باید فایل‌های باقی‌مانده برنامه قبلی منتقل شوند:\n" + "\n".join(retry_failures)
+                    )
+                    return
+                self.pending_report_program_id = None
+                self.refresh_programs()
+                QMessageBox.information(
+                    self, "فایل‌های قبلی تکمیل شد",
+                    "فایل‌های گزارش به پرونده برنامه قبلی منتقل شدند. اکنون می‌توانید برنامه بعدی را ثبت کنید."
+                )
+                return
+            self.pending_report_program_id = None
+
+        if self.pending_report_paths and not self.step_selection_checks["report"].isChecked():
+            QMessageBox.warning(
+                self, "بخش گزارش غیرفعال است",
+                "برای اتصال فایل‌های انتخاب‌شده، بخش گزارش را فعال کنید یا فایل‌ها را از فهرست حذف کنید."
+            )
+            return
+
         code = self.code_input.text().strip()
         visitor = self.visitor_input.text().strip()
         visited = self.visited_input.text().strip()
@@ -273,6 +299,8 @@ class MainWindow(QMainWindow):
             return
 
         report_failures = self._store_initial_report_files(program_id)
+        if report_failures:
+            self.pending_report_program_id = program_id
         self.refresh_programs()
         self.tabs.setCurrentIndex(1)
         if report_failures:
@@ -939,7 +967,10 @@ class ProgramWorkflowDialog(QDialog):
         self.initial_reports_list.clear()
         for failed_path in failed_paths:
             self.initial_reports_list.addItem(failed_path.name)
-        if self.store.list_source_files(program_id, "report"):
+        if (
+            self.store.list_source_files(program_id, "report")
+            and self.store.get_step_preferences(program_id).get("report", True)
+        ):
             self.store.update_step(
                 program_id, "report", "in_progress",
                 "فایل(های) گزارش از صفحه اول دریافت و در پرونده محلی ذخیره شد(ند)؛ بارگذاری در سامانه هنوز انجام نشده است.",
