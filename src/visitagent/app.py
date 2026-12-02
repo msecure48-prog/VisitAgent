@@ -10,6 +10,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
+    QCheckBox,
     QFormLayout,
     QHBoxLayout,
     QLabel,
@@ -352,6 +353,36 @@ class ProgramWorkflowDialog(QDialog):
         if program_record and program_record["program_type"] == "بازدید":
             self.review_box.setVisible(False)
 
+        self.agreements_box = QGroupBox("۴. توافقات")
+        agreements_layout = QVBoxLayout()
+        self.agreements_table = QTableWidget(0, 2)
+        self.agreements_table.setHorizontalHeaderLabels(["شرح توافق", "نیاز به پیگیری"])
+        self.agreements_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.agreements_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.agreements_table.horizontalHeader().setStretchLastSection(True)
+        agreements_layout.addWidget(self.agreements_table)
+        self.agreement_description = QLineEdit()
+        self.agreement_description.setPlaceholderText("شرح توافق را وارد کنید")
+        self.agreement_follow_up = QCheckBox("این توافق نیاز به پیگیری دارد")
+        self.agreement_follow_up.setChecked(False)
+        agreements_form = QFormLayout()
+        agreements_form.addRow("شرح توافق:", self.agreement_description)
+        agreements_form.addRow("", self.agreement_follow_up)
+        agreements_layout.addLayout(agreements_form)
+        agreement_actions = QHBoxLayout()
+        add_agreement = QPushButton("افزودن توافق")
+        add_agreement.clicked.connect(self.add_agreement)
+        edit_agreement = QPushButton("ویرایش توافق")
+        edit_agreement.clicked.connect(self.edit_agreement)
+        delete_agreement = QPushButton("حذف توافق")
+        delete_agreement.clicked.connect(self.delete_agreement)
+        agreement_actions.addWidget(add_agreement)
+        agreement_actions.addWidget(edit_agreement)
+        agreement_actions.addWidget(delete_agreement)
+        agreement_actions.addStretch(1)
+        agreements_layout.addLayout(agreement_actions)
+        self.agreements_box.setLayout(agreements_layout)
+
         self.personnel_table = QTableWidget(0, 1)
         self.personnel_table.setHorizontalHeaderLabels(["شماره پرسنلی اعضای گروه"])
         self.personnel_table.horizontalHeader().setStretchLastSection(True)
@@ -372,6 +403,7 @@ class ProgramWorkflowDialog(QDialog):
         layout.addWidget(organization_box)
         layout.addWidget(save_organization, alignment=Qt.AlignmentFlag.AlignLeft)
         layout.addWidget(self.review_box)
+        layout.addWidget(self.agreements_box)
         form = QFormLayout()
         form.addRow("وضعیت جدید:", self.status_input)
         form.addRow("شرح / نتیجه:", self.detail_input)
@@ -475,6 +507,79 @@ class ProgramWorkflowDialog(QDialog):
         self.review_notes.clear()
         self.refresh_review_items()
 
+    def refresh_agreements(self) -> None:
+        rows = self.store.list_agreements(self.program_id)
+        self.agreements_table.setRowCount(len(rows))
+        for index, agreement in enumerate(rows):
+            description = QTableWidgetItem(agreement["description"])
+            description.setData(Qt.ItemDataRole.UserRole, agreement["id"])
+            follow_up = QTableWidgetItem(
+                "دارد" if agreement["follow_up"] else "ندارد"
+            )
+            self.agreements_table.setItem(index, 0, description)
+            self.agreements_table.setItem(index, 1, follow_up)
+
+    def add_agreement(self) -> None:
+        try:
+            self.store.add_agreement(
+                self.program_id, self.agreement_description.text(),
+                self.agreement_follow_up.isChecked(),
+                self.agreements_table.rowCount() + 1,
+            )
+        except ValueError as exc:
+            QMessageBox.warning(self, "ثبت توافق ناموفق", str(exc))
+            return
+        self.agreement_description.clear()
+        self.agreement_follow_up.setChecked(False)
+        self.refresh_agreements()
+
+    def selected_agreement_id(self) -> int | None:
+        row = self.agreements_table.currentRow()
+        if row < 0:
+            QMessageBox.information(self, "انتخاب توافق", "ابتدا یک توافق را انتخاب کنید.")
+            return None
+        item = self.agreements_table.item(row, 0)
+        return int(item.data(Qt.ItemDataRole.UserRole)) if item else None
+
+    def edit_agreement(self) -> None:
+        agreement_id = self.selected_agreement_id()
+        if agreement_id is None:
+            return
+        row = self.agreements_table.currentRow()
+        current_description = self.agreements_table.item(row, 0).text()
+        current_follow_up = self.agreements_table.item(row, 1).text() == "دارد"
+        description, accepted = QInputDialog.getMultiLineText(
+            self, "ویرایش توافق", "شرح توافق:", current_description
+        )
+        if not accepted:
+            return
+        choice = QMessageBox.question(
+            self, "نیاز به پیگیری",
+            "آیا این توافق نیاز به پیگیری دارد؟",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No if not current_follow_up else QMessageBox.StandardButton.Yes,
+        )
+        follow_up = choice == QMessageBox.StandardButton.Yes
+        try:
+            self.store.update_agreement(agreement_id, description, follow_up)
+        except ValueError as exc:
+            QMessageBox.warning(self, "ویرایش توافق ناموفق", str(exc))
+            return
+        self.refresh_agreements()
+
+    def delete_agreement(self) -> None:
+        agreement_id = self.selected_agreement_id()
+        if agreement_id is None:
+            return
+        answer = QMessageBox.question(
+            self, "تأیید حذف", "این توافق از پرونده حذف شود؟",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer == QMessageBox.StandardButton.Yes:
+            self.store.delete_agreement(agreement_id)
+            self.refresh_agreements()
+
     def refresh(self) -> None:
         names = dict(WORKFLOW_STEPS)
         steps = self.store.list_steps(self.program_id)
@@ -491,6 +596,7 @@ class ProgramWorkflowDialog(QDialog):
                     item.setData(Qt.ItemDataRole.UserRole, step["step_key"])
                 self.step_table.setItem(index, column, item)
         self.refresh_review_targets()
+        self.refresh_agreements()
         people = self.store.list_personnel(self.program_id, "group")
         self.personnel_table.setRowCount(len(people))
         for index, code in enumerate(people):
