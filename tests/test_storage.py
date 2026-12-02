@@ -276,3 +276,54 @@ def test_bulk_agreement_import_rejects_empty_rows_without_partial_save(tmp_path)
     else:
         raise AssertionError("Bulk import with an empty description must fail.")
     assert store.list_agreements(program_id) == []
+
+
+def test_commendation_and_discipline_use_fixed_articles_and_default_issuer(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    program_id = make_program(store)
+    commendation_id = store.add_personnel_action(
+        program_id, "commendation", "12345", "عملکرد شایسته"
+    )
+    discipline_id = store.add_personnel_action(
+        program_id, "discipline", "67890", "عدم رعایت دستور"
+    )
+
+    commendation = store.list_personnel_actions(program_id, "commendation")[0]
+    discipline = store.list_personnel_actions(program_id, "discipline")[0]
+    assert commendation["id"] == commendation_id
+    assert commendation["article_number"] == 113
+    assert commendation["issuer"] == "فرمانده"
+    assert commendation["reason"] == "عملکرد شایسته"
+    assert discipline["id"] == discipline_id
+    assert discipline["article_number"] == 116
+    assert discipline["issuer"] == "فرمانده"
+
+
+def test_personnel_action_edit_delete_and_validation(tmp_path):
+    database = tmp_path / "visitagent.sqlite3"
+    store = LocalStore(database)
+    program_id = make_program(store)
+    action_id = store.add_personnel_action(
+        program_id, "commendation", "11111", "علت اولیه"
+    )
+    store.update_personnel_action(
+        action_id, "22222", "علت اصلاح‌شده", "فرمانده"
+    )
+    reopened = LocalStore(database)
+    row = reopened.list_personnel_actions(program_id, "commendation")[0]
+    assert row["personnel_code"] == "22222"
+    assert row["reason"] == "علت اصلاح‌شده"
+    assert reopened.delete_personnel_action(action_id) is True
+    assert reopened.delete_personnel_action(action_id) is False
+
+    for args in [
+        (program_id, "other", "33333", "علت"),
+        (program_id, "commendation", " ", "علت"),
+        (program_id, "discipline", "44444", " "),
+    ]:
+        try:
+            reopened.add_personnel_action(*args)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid personnel action data must be rejected.")
