@@ -1,1 +1,83 @@
-# VisitAgent
+# VisitAgent | عامل ثبت بازدید و بازرسی
+
+VisitAgent is an offline-first Windows desktop application intended to help prepare, organize, enter, and report visit/inspection program data in an internal intranet system.
+
+> **Development status:** foundation only. The desktop shell and local SQLite persistence are being established. The intranet workflow has not yet been connected or tested because the target system's actual pages, controls, and validation rules have not been inspected.
+
+## Target environment
+
+- Development: Windows + Python 3.13
+- Deployment target: Windows 10, 64-bit
+- Network: office intranet only; no dependency on public internet at runtime
+- Browser: Google Chrome already used by the operator
+- Account: standard user; the application must not require Administrator privileges
+- CAPTCHA: always solved manually by the operator
+
+## Planned capabilities
+
+- Create and manage one program or a sequential batch of programs.
+- Save each program and its source files locally so work can resume after the app closes or the intranet disconnects.
+- Enter program code, visitor/visited units, dates, program type, visit/inspection type, and personnel codes.
+- Read source documents and let the operator review extracted values before any portal submission.
+- Handle inspection checklist rows in batches of five, verifying each save.
+- For visit programs, upload the scanned report image in the portal's report section; for inspection programs, support the report file selected for that workflow.
+- Generate searchable reports with combined filters and Excel/PDF export.
+- Stop safely on an uncertain or failed portal step; never assume a submission succeeded without checking the portal state.
+
+## Important data rules
+
+- For an inspection checklist, the source table is expected to contain: row number, checklist text, score, execution quality, own-unit share, superior-unit share, and notes.
+- For agreements, extract and submit only the agreement description. The source columns for executing unit and deadline are intentionally ignored in the portal entry workflow.
+- For visit-type programs, there is no inspection checklist entry; that section is skipped.
+- Ground travel is the default in the organization section.
+- Agreement follow-up defaults to "does not need follow-up", but must remain editable.
+
+## Development
+
+Create a Python 3.13 virtual environment, then install:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
+```
+
+Run the desktop shell:
+
+```powershell
+python -m visitagent.app
+```
+
+Run tests:
+
+```powershell
+python -m pytest
+```
+
+A GitHub Actions workflow runs tests and creates a Windows x64 PyInstaller folder artifact. The artifact is a development build until the portal integration and offline deployment tests are complete.
+
+## Security and privacy
+
+- Never commit real personnel numbers, credentials, CAPTCHA values, screenshots, or internal office documents.
+- Local program records and source documents must stay outside the Git repository.
+- Do not store portal passwords in source code or logs.
+- The application must not bypass CAPTCHA or portal authorization controls.
+
+## Architecture (planned)
+
+- PySide6 desktop UI
+- SQLite local database
+- Playwright browser automation, after the portal DOM and workflow are inspected
+- Document readers for DOCX, XLSX, PDF, and images; OCR engine to be selected and bundled after sample-file tests
+- PyInstaller Windows build
+
+## Release readiness checklist
+
+- [ ] Inspect and document real intranet portal pages and selectors
+- [ ] Implement and test each portal section against a safe test record
+- [ ] Add robust checkpoints and duplicate-submission protection
+- [ ] Validate DOCX/XLSX/PDF/scanned-image extraction with representative samples
+- [ ] Complete combined report filters and Excel/PDF exports
+- [ ] Build and test on Windows 10 x64 without Administrator access
+- [ ] Verify runtime operation with public internet disconnected
