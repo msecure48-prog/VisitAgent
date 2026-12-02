@@ -8,6 +8,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from visitagent.ocr import OCRError, recognize_image
+
 
 @dataclass(slots=True)
 class ExtractedSection:
@@ -127,7 +129,7 @@ def _pptx(path: Path) -> list[ExtractedSection]:
     return sections
 
 
-def _pdf(path: Path) -> tuple[list[ExtractedSection], bool]:
+def _pdf(path: Path, run_ocr: bool = True) -> tuple[list[ExtractedSection], bool]:
     import fitz
 
     document = fitz.open(path)
@@ -138,13 +140,25 @@ def _pdf(path: Path) -> tuple[list[ExtractedSection], bool]:
             value = page.get_text("text").strip()
             if not value:
                 needs_ocr = True
+                if run_ocr:
+                    try:
+                        pixmap = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
+                        import tempfile
+                        with tempfile.TemporaryDirectory(prefix="visitagent_ocr_") as folder:
+                            image_path = Path(folder) / f"page_{number}.png"
+                            pixmap.save(image_path)
+                            value = recognize_image(image_path)
+                        if value:
+                            needs_ocr = False
+                    except OCRError:
+                        pass
             sections.append(ExtractedSection("page", f"صفحه {number}", value))
     finally:
         document.close()
     return sections, needs_ocr
 
 
-def extract_document(path: str | Path) -> ExtractionResult:
+def extract_document(path: str | Path, *, run_ocr: bool = True) -> ExtractionResult:
     """Extract text and tables from DOCX, XLSX, PPTX, and PDF without network access."""
     source = Path(path).expanduser()
     if not source.is_file():
@@ -163,15 +177,23 @@ def extract_document(path: str | Path) -> ExtractionResult:
         sections = _pptx(source)
         file_type = "PowerPoint"
     elif extension == ".pdf":
-        sections, needs_ocr = _pdf(source)
+        sections, needs_ocr = _pdf(source, run_ocr=run_ocr)
         file_type = "PDF"
         if needs_ocr:
-            warnings.append("برخی صفحات متن قابل استخراج ندارند و احتمالاً اسکن‌شده‌اند؛ OCR لازم است.")
+            warnings.append("برخی صفحات اسکن‌شده‌اند و OCR برای آن‌ها انجام نشد؛ موتور یا مدل فارسی در دسترس نیست.")
     elif extension in {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp"}:
-        sections = [ExtractedSection("image", source.name, "")]
         file_type = "Image"
         needs_ocr = True
-        warnings.append("این تصویر برای استخراج متن به موتور OCR آفلاین نیاز دارد.")
+        image_text = ""
+        if run_ocr:
+            try:
+                image_text = recognize_image(source)
+                needs_ocr = not bool(image_text)
+            except OCRError as exc:
+                warnings.append(str(exc))
+        sections = [ExtractedSection("image", source.name, image_text)]
+        if needs_ocr and not warnings:
+            warnings.append("متن تصویر با OCR استخراج نشد یا موتور OCR در دسترس نیست.")
     else:
         raise ValueError(
             "فرمت پشتیبانی نمی‌شود. فرمت‌های فعلی: DOCX، XLSX، PPTX، PDF و تصاویر رایج."
