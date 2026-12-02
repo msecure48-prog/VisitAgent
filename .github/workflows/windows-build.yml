@@ -30,9 +30,13 @@ jobs:
         run: python -m pytest
       - name: Build Windows executable folder
         run: pyinstaller --noconfirm --clean --windowed --name VisitAgent --paths src src/visitagent/app.py
-      - name: Upload build artifact
+      - name: Build portable single-file executable
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name VisitAgent-Portable --paths src src/visitagent/app.py
+      - name: Upload Windows test builds
         uses: actions/upload-artifact@v4
         with:
           name: VisitAgent-Windows-x64
-          path: dist/VisitAgent/
+          path: |
+            dist/VisitAgent/
+            dist/VisitAgent-Portable.exe
           if-no-files-found: error
