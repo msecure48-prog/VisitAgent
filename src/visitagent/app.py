@@ -846,15 +846,31 @@ class ProgramWorkflowDialog(QDialog):
             f"{index}. {description}"
             for index, description in enumerate(descriptions, start=1)
         )
-        answer = QMessageBox.question(
-            self, "تأیید توافق‌های استخراج‌شده",
-            "فقط ستون «شرح توافق» استخراج شده است. ستون‌های یگان اجراکننده و مهلت اجرا خوانده یا ثبت نمی‌شوند.\n\n"
-            + preview
-            + "\n\nآیا همه موارد نمایش‌داده‌شده در پرونده ثبت شوند؟",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
+        preview_dialog = QDialog(self)
+        preview_dialog.setWindowTitle("پیش‌نمایش و تأیید توافقات")
+        preview_dialog.resize(760, 560)
+        preview_layout = QVBoxLayout(preview_dialog)
+        preview_notice = QLabel(
+            f"{len(descriptions)} شرح توافق شناسایی شد. فقط ستون «شرح توافق» خوانده شده است؛ "
+            "ستون‌های یگان اجراکننده و مهلت اجرا نادیده گرفته شده‌اند. "
+            "برای ثبت موارد، دکمه تأیید را انتخاب کنید."
         )
-        if answer != QMessageBox.StandardButton.Yes:
+        preview_notice.setWordWrap(True)
+        preview_content = QTextEdit()
+        preview_content.setReadOnly(True)
+        preview_content.setPlainText(preview)
+        preview_buttons = QHBoxLayout()
+        confirm_import = QPushButton("تأیید و ثبت همه موارد")
+        cancel_import = QPushButton("انصراف")
+        confirm_import.clicked.connect(preview_dialog.accept)
+        cancel_import.clicked.connect(preview_dialog.reject)
+        preview_buttons.addWidget(confirm_import)
+        preview_buttons.addWidget(cancel_import)
+        preview_buttons.addStretch(1)
+        preview_layout.addWidget(preview_notice)
+        preview_layout.addWidget(preview_content)
+        preview_layout.addLayout(preview_buttons)
+        if preview_dialog.exec() != QDialog.DialogCode.Accepted:
             return
         try:
             count = self.store.add_agreements(self.program_id, descriptions)
