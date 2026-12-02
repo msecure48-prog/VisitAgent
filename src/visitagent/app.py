@@ -820,6 +820,13 @@ class ProgramWorkflowDialog(QDialog):
             file_id = self.store.add_source_file(
                 self.program_id, source.name, str(stored), "report", digest
             )
+            registered = next(
+                row for row in self.store.list_source_files(self.program_id, "report")
+                if row["id"] == file_id
+            )
+            registered_path = Path(registered["stored_path"])
+            if registered_path.resolve() != stored.resolve() and stored.exists():
+                stored.unlink()
             self.store.update_step(
                 self.program_id, "report", "in_progress",
                 "فایل گزارش در پرونده محلی نگهداری شد؛ بارگذاری در سامانه هنوز انجام نشده است.",
