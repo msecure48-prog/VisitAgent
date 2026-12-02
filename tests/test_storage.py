@@ -609,3 +609,52 @@ def test_visit_review_cannot_be_marked_completed(tmp_path):
         assert "not applicable to visit programs" in str(exc)
     else:
         raise AssertionError("Review must remain inapplicable to visit programs.")
+
+
+def test_review_item_can_be_updated_and_deleted(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    program_id = make_program(store)
+    target_id = store.add_review_target(program_id, "RV-01", "1405/09/13")
+    item_id = store.add_review_item(
+        target_id, "متن اولیه", 70, 2.5, "رده الف", "رده ب", "توضیح اولیه", 1
+    )
+
+    store.update_review_item(
+        item_id, "متن اصلاح‌شده", 95, 3.8, "رده جدید", "مافوق", "توضیح اصلاح‌شده"
+    )
+    row = store.list_review_items(target_id)[0]
+    assert row["item_text"] == "متن اصلاح‌شده"
+    assert row["score"] == 95
+    assert row["execution_quality"] == 3.8
+    assert row["own_rank"] == "رده جدید"
+    assert row["superior_rank"] == "مافوق"
+    assert row["notes"] == "توضیح اصلاح‌شده"
+
+    store.delete_review_item(item_id)
+    assert store.list_review_items(target_id) == []
+
+
+def test_review_item_update_validates_values_and_unknown_id(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    program_id = make_program(store)
+    target_id = store.add_review_target(program_id, "RV-02", "1405/09/13")
+    item_id = store.add_review_item(target_id, "متن", 50, 2, item_order=1)
+
+    for values in [
+        ("", 50, 2),
+        ("متن", 101, 2),
+        ("متن", 50, 4.1),
+    ]:
+        try:
+            store.update_review_item(item_id, *values)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid review item values must be rejected.")
+
+    try:
+        store.delete_review_item(999999)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Deleting an unknown review item must fail.")
