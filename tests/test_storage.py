@@ -76,3 +76,20 @@ def test_invalid_step_status_is_rejected(tmp_path):
         assert "Invalid step status" in str(exc)
     else:
         raise AssertionError("An unknown step status should be rejected.")
+
+
+
+def test_visit_program_skips_review_step(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    program_id = store.create_program(
+        "VISIT-001",
+        visitor_unit="یگان الف",
+        visited_unit="یگان ب",
+        start_date="1405/09/12",
+        end_date="1405/09/12",
+        program_type="بازدید",
+        inspection_type="بازدید عادی",
+    )
+    steps = {row["step_key"]: row["status"] for row in store.list_steps(program_id)}
+    assert steps["review"] == "skipped"
+    assert steps["group"] == "pending"
