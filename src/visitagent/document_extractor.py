@@ -130,7 +130,7 @@ def _pptx(path: Path) -> list[ExtractedSection]:
 
 
 def _pdf(path: Path, run_ocr: bool = True) -> tuple[list[ExtractedSection], bool]:
-    import fitz
+    import pymupdf as fitz
 
     document = fitz.open(path)
     sections: list[ExtractedSection] = []
@@ -138,20 +138,19 @@ def _pdf(path: Path, run_ocr: bool = True) -> tuple[list[ExtractedSection], bool
     try:
         for number, page in enumerate(document, start=1):
             value = page.get_text("text").strip()
-            if not value:
-                needs_ocr = True
-                if run_ocr:
-                    try:
-                        pixmap = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
-                        import tempfile
-                        with tempfile.TemporaryDirectory(prefix="visitagent_ocr_") as folder:
-                            image_path = Path(folder) / f"page_{number}.png"
-                            pixmap.save(image_path)
-                            value = recognize_image(image_path)
-                        if value:
-                            needs_ocr = False
-                    except OCRError:
-                        pass
+            page_needs_ocr = not bool(value)
+            if page_needs_ocr and run_ocr:
+                try:
+                    pixmap = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
+                    import tempfile
+                    with tempfile.TemporaryDirectory(prefix="visitagent_ocr_") as folder:
+                        image_path = Path(folder) / f"page_{number}.png"
+                        pixmap.save(image_path)
+                        value = recognize_image(image_path)
+                    page_needs_ocr = not bool(value)
+                except OCRError:
+                    pass
+            needs_ocr = needs_ocr or page_needs_ocr
             sections.append(ExtractedSection("page", f"صفحه {number}", value))
     finally:
         document.close()
