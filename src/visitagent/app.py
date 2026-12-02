@@ -290,7 +290,6 @@ class MainWindow(QMainWindow):
         ):
             field.clear()
         self.inspection_type_input.setCurrentText("")
-        self.initial_reports_list.clear()
         for key, check in self.step_selection_checks.items():
             check.setChecked(key not in {"commendations", "discipline"})
 
