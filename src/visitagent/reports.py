@@ -12,6 +12,8 @@ from openpyxl.utils import get_column_letter
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont, QPageLayout, QTextDocument
 from PySide6.QtPrintSupport import QPrintDialog, QPrinter
+from visitagent.theme import decorate_window
+
 from PySide6.QtWidgets import (
     QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
     QLineEdit, QMessageBox, QPushButton, QTableWidget, QTableWidgetItem,
@@ -167,6 +169,7 @@ class ReportDialog(QDialog):
         self.setLayout(layout)
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self.search()
+        decorate_window(self)
 
     def current_filters(self) -> dict[str, str]:
         result = {key: field.text().strip() for key, field in self.fields.items()}
