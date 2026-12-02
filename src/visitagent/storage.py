@@ -6,6 +6,17 @@ import sqlite3
 from pathlib import Path
 
 
+WORKFLOW_STEPS = (
+    ("organization", "سازماندهی"),
+    ("group", "گروه"),
+    ("review", "بازبینی"),
+    ("agreements", "توافقات"),
+    ("commendations", "تشویقات"),
+    ("discipline", "تنبیهات"),
+    ("report", "گزارش"),
+)
+STEP_STATUSES = {"pending", "in_progress", "completed", "failed", "skipped"}
+
 SCHEMA = """
 PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS programs (
@@ -18,7 +29,7 @@ CREATE TABLE IF NOT EXISTS programs (
     program_type TEXT NOT NULL DEFAULT '',
     inspection_type TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL DEFAULT 'پیش‌نویس',
-    current_step TEXT NOT NULL DEFAULT 'details',
+    current_step TEXT NOT NULL DEFAULT 'organization',
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -30,6 +41,8 @@ CREATE TABLE IF NOT EXISTS personnel (
     personnel_code TEXT NOT NULL,
     role TEXT NOT NULL CHECK(role IN ('group', 'commendation', 'discipline'))
 );
+CREATE UNIQUE INDEX IF NOT EXISTS idx_personnel_unique
+    ON personnel(program_id, personnel_code, role);
 CREATE TABLE IF NOT EXISTS source_files (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     program_id INTEGER NOT NULL REFERENCES programs(id) ON DELETE CASCADE,
@@ -70,7 +83,7 @@ class LocalStore:
             connection.executescript(SCHEMA)
 
     def create_program(self, program_code: str, **fields: str) -> int:
-        """Create a local program record and return its database ID."""
+        """Create a program and its seven resumable workflow steps."""
         code = program_code.strip()
         if not code:
             raise ValueError("program_code cannot be empty")
@@ -84,7 +97,12 @@ class LocalStore:
         sql = f"INSERT INTO programs ({', '.join(columns)}) VALUES ({placeholders})"
         with self.connect() as connection:
             cursor = connection.execute(sql, [code, *values.values()])
-            return int(cursor.lastrowid)
+            program_id = int(cursor.lastrowid)
+            connection.executemany(
+                "INSERT INTO step_runs (program_id, step_key, status) VALUES (?, ?, 'pending')",
+                [(program_id, key) for key, _ in WORKFLOW_STEPS],
+            )
+            return program_id
 
     def list_programs(self) -> list[sqlite3.Row]:
         """Return saved programs, newest first."""
@@ -94,3 +112,75 @@ class LocalStore:
                           end_date, program_type, inspection_type, status, current_step
                    FROM programs ORDER BY id DESC"""
             ).fetchall()
+
+    def get_program(self, program_id: int) -> sqlite3.Row | None:
+        with self.connect() as connection:
+            return connection.execute(
+                "SELECT * FROM programs WHERE id = ?", (program_id,)
+            ).fetchone()
+
+    def list_steps(self, program_id: int) -> list[sqlite3.Row]:
+        """Return workflow steps in their defined order."""
+        with self.connect() as connection:
+            return connection.execute(
+                """SELECT step_key, status, details, updated_at FROM step_runs
+                   WHERE program_id = ? ORDER BY id""",
+                (program_id,),
+            ).fetchall()
+
+    def update_step(
+        self, program_id: int, step_key: str, status: str, details: str = ""
+    ) -> None:
+        """Persist a step result; completed steps are not rerun implicitly."""
+        valid_keys = {key for key, _ in WORKFLOW_STEPS}
+        if step_key not in valid_keys:
+            raise ValueError(f"Unknown workflow step: {step_key}")
+        if status not in STEP_STATUSES:
+            raise ValueError(f"Invalid step status: {status}")
+        with self.connect() as connection:
+            cursor = connection.execute(
+                """UPDATE step_runs
+                   SET status = ?, details = ?, updated_at = CURRENT_TIMESTAMP
+                   WHERE program_id = ? AND step_key = ?""",
+                (status, details, program_id, step_key),
+            )
+            if cursor.rowcount == 0:
+                raise ValueError("Program or workflow step was not found.")
+            connection.execute(
+                """UPDATE programs SET current_step = ?, updated_at = CURRENT_TIMESTAMP
+                   WHERE id = ?""",
+                (step_key, program_id),
+            )
+
+    def add_personnel(self, program_id: int, personnel_code: str, role: str = "group") -> bool:
+        """Add a personnel code once per program and role; return whether it was new."""
+        code = personnel_code.strip()
+        if not code:
+            raise ValueError("personnel_code cannot be empty")
+        if role not in {"group", "commendation", "discipline"}:
+            raise ValueError(f"Invalid personnel role: {role}")
+        with self.connect() as connection:
+            cursor = connection.execute(
+                """INSERT OR IGNORE INTO personnel (program_id, personnel_code, role)
+                   VALUES (?, ?, ?)""",
+                (program_id, code, role),
+            )
+            if cursor.rowcount == 0:
+                exists = connection.execute(
+                    "SELECT 1 FROM programs WHERE id = ?", (program_id,)
+                ).fetchone()
+                if exists is None:
+                    raise ValueError("Program was not found.")
+                return False
+            return True
+
+    def list_personnel(self, program_id: int, role: str = "group") -> list[str]:
+        if role not in {"group", "commendation", "discipline"}:
+            raise ValueError(f"Invalid personnel role: {role}")
+        with self.connect() as connection:
+            rows = connection.execute(
+                """SELECT personnel_code FROM personnel
+                   WHERE program_id = ? AND role = ? ORDER BY id""",
+                (program_id, role),
+            ).fetchall()
+            return [row["personnel_code"] for row in rows]
