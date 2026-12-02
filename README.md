@@ -105,3 +105,12 @@ A GitHub Actions workflow runs tests and creates a Windows x64 PyInstaller folde
 
 - Combined filters include program code, visitor and visited units, date-range overlap, program type, visit/inspection type, group personnel, commendation personnel, discipline personnel, and derived completion state (complete, incomplete, or error).
 - Filtered results can be exported to right-to-left Excel and PDF files or sent to the printer. PDF layout uses Qt's text engine; final font/layout validation remains part of Windows deployment testing.
+
+
+## Per-program agent section selection
+
+- The first program-entry screen provides checkboxes for organization, group, review, agreements, commendations, discipline, and report.
+- Defaults are enabled for every section except commendations and discipline.
+- The selection is saved per program in SQLite. Disabled sections are marked skipped and their section editors are hidden in the local workflow.
+- Re-enabling a section that was skipped by this selection returns it to pending. A visit program's review step remains skipped by program type.
+- This is local workflow selection behavior; actual portal submission automation is not yet connected or verified.
