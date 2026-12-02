@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import hashlib
 import re
-import shutil
 import sys
 from pathlib import Path
 
@@ -35,6 +33,7 @@ from PySide6.QtWidgets import (
 )
 
 from visitagent.file_types import REPORT_FILE_EXTENSIONS
+from visitagent.report_files import copy_report_file, sha256_file
 from visitagent.storage import LocalStore, WORKFLOW_STEPS
 from visitagent.document_reader import extract_agreement_descriptions, extract_review_document_text
 from visitagent.reports import ReportDialog
@@ -991,16 +990,10 @@ class ProgramWorkflowDialog(QDialog):
         failed_paths: list[Path] = []
         for source in self.pending_report_paths:
             try:
-                digest_obj = hashlib.sha256()
-                with source.open("rb") as stream:
-                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                        digest_obj.update(chunk)
-                digest = digest_obj.hexdigest()
+                digest = sha256_file(source)
                 report_dir = self.store.database_path.parent / "Programs" / str(program_id) / "Reports"
-                report_dir.mkdir(parents=True, exist_ok=True)
                 stored = report_dir / f"{digest[:16]}_{source.name}"
-                if not stored.exists():
-                    shutil.copy2(source, stored)
+                copy_report_file(source, stored, expected_sha256=digest)
                 file_id = self.store.add_source_file(
                     program_id, source.name, str(stored), "report", digest
                 )
