@@ -126,3 +126,27 @@ def test_organization_rejects_invalid_values(tmp_path):
             pass
         else:
             raise AssertionError("Invalid organization values must be rejected.")
+
+
+def test_personnel_can_be_edited_and_deleted(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    program_id = make_program(store)
+    assert store.add_personnel(program_id, "11111", "group") is True
+    store.update_personnel(program_id, "11111", "22222", "group")
+    assert store.list_personnel(program_id, "group") == ["22222"]
+    assert store.delete_personnel(program_id, "22222", "group") is True
+    assert store.list_personnel(program_id, "group") == []
+    assert store.delete_personnel(program_id, "22222", "group") is False
+
+
+def test_personnel_edit_rejects_duplicate_code(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    program_id = make_program(store)
+    store.add_personnel(program_id, "11111", "group")
+    store.add_personnel(program_id, "22222", "group")
+    try:
+        store.update_personnel(program_id, "11111", "22222", "group")
+    except ValueError as exc:
+        assert "already registered" in str(exc)
+    else:
+        raise AssertionError("Editing to an existing personnel code must fail.")
