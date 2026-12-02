@@ -61,6 +61,13 @@ CREATE TABLE IF NOT EXISTS step_runs (
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(program_id, step_key)
 );
+CREATE TABLE IF NOT EXISTS organization_details (
+    program_id INTEGER PRIMARY KEY REFERENCES programs(id) ON DELETE CASCADE,
+    travel_mode TEXT NOT NULL DEFAULT 'زمینی',
+    supervision_days REAL NOT NULL DEFAULT 1,
+    distance_km REAL,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 """
 
 
@@ -154,6 +161,42 @@ class LocalStore:
                    WHERE id = ?""",
                 (step_key, program_id),
             )
+
+    def save_organization(
+        self, program_id: int, travel_mode: str = "زمینی",
+        supervision_days: float = 1, distance_km: float | None = None,
+    ) -> None:
+        """Save the organization section without contacting the office portal."""
+        if travel_mode not in {"زمینی", "هوایی"}:
+            raise ValueError("travel_mode must be زمینی or هوایی")
+        if supervision_days <= 0:
+            raise ValueError("supervision_days must be greater than zero")
+        if distance_km is not None and distance_km < 0:
+            raise ValueError("distance_km cannot be negative")
+        with self.connect() as connection:
+            exists = connection.execute(
+                "SELECT 1 FROM programs WHERE id = ?", (program_id,)
+            ).fetchone()
+            if exists is None:
+                raise ValueError("Program was not found.")
+            connection.execute(
+                """INSERT INTO organization_details
+                   (program_id, travel_mode, supervision_days, distance_km)
+                   VALUES (?, ?, ?, ?)
+                   ON CONFLICT(program_id) DO UPDATE SET
+                     travel_mode = excluded.travel_mode,
+                     supervision_days = excluded.supervision_days,
+                     distance_km = excluded.distance_km,
+                     updated_at = CURRENT_TIMESTAMP""",
+                (program_id, travel_mode, supervision_days, distance_km),
+            )
+
+    def get_organization(self, program_id: int) -> sqlite3.Row | None:
+        with self.connect() as connection:
+            return connection.execute(
+                "SELECT * FROM organization_details WHERE program_id = ?",
+                (program_id,),
+            ).fetchone()
 
     def add_personnel(self, program_id: int, personnel_code: str, role: str = "group") -> bool:
         """Add a personnel code once per program and role; return whether it was new."""
