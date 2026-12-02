@@ -1,0 +1,126 @@
+"""Colorful, polished Persian-first theme for VisitAgent."""
+from PySide6.QtGui import QFont, QFontDatabase
+from PySide6.QtWidgets import QApplication, QMainWindow, QPushButton, QStyle, QTabWidget
+
+STYLE = """
+QMainWindow, QDialog, QWidget { background:#F2F6FC; color:#24324A; }
+QLabel { background:transparent; color:#34445D; padding:3px; font-size:10pt; }
+QLabel#appTitle {
+ color:white; font-size:21pt; font-weight:800; padding:20px 24px;
+ border:1px solid #3475D8; border-radius:18px;
+ background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #1746A2,stop:0.52 #2563EB,stop:1 #0E9F9A);
+}
+QLabel#statusBanner {
+ color:#155E75; background:#E1F5FA; border:1px solid #B7E8F1;
+ border-left:5px solid #0891B2; border-radius:12px; padding:11px 15px;
+}
+QTabWidget::pane { background:#FFFFFF; border:1px solid #DCE5F0; border-radius:16px; padding:10px; }
+QTabBar::tab {
+ background:#E7EDF7; color:#52627A; border:1px solid transparent;
+ border-radius:11px; padding:11px 22px; margin:3px 4px 8px; min-width:115px; font-weight:700;
+}
+QTabBar::tab:hover { background:#DCEAFE; color:#1D4ED8; }
+QTabBar::tab:selected { color:white; background:#2563EB; border-color:#1D4ED8; }
+QGroupBox {
+ background:#FFFFFF; border:1px solid #DCE5F0; border-radius:15px;
+ margin-top:16px; padding:18px 14px 14px; font-size:11pt; font-weight:750; color:#1E3A8A;
+}
+QGroupBox::title {
+ subcontrol-origin:margin; subcontrol-position:top right; right:16px;
+ padding:2px 10px; background:#EAF1FF; color:#1D4ED8; border-radius:7px;
+}
+QLineEdit,QComboBox,QSpinBox,QDoubleSpinBox,QDateEdit,QTextEdit,QPlainTextEdit {
+ background:#FFFFFF; color:#1F2D43; border:1.5px solid #CBD7E7; border-radius:10px;
+ padding:9px 11px; min-height:22px; selection-background-color:#2563EB; selection-color:white;
+}
+QLineEdit:hover,QComboBox:hover,QSpinBox:hover,QDoubleSpinBox:hover,QTextEdit:hover { border-color:#7EA8F4; }
+QLineEdit:focus,QComboBox:focus,QSpinBox:focus,QDoubleSpinBox:focus,QTextEdit:focus {
+ border:2px solid #3B82F6; background:#FFFFFF;
+}
+QComboBox::drop-down { border:0; width:30px; }
+QComboBox QAbstractItemView {
+ background:white; color:#24324A; border:1px solid #CBD7E7; selection-background-color:#DBEAFE;
+ selection-color:#1D4ED8; padding:5px;
+}
+QPushButton {
+ background:#2563EB; color:white; border:0; border-radius:10px;
+ padding:10px 17px; min-height:21px; font-weight:700;
+}
+QPushButton:hover { background:#1D4ED8; }
+QPushButton:pressed { background:#1E40AF; }
+QPushButton:disabled { background:#D8E0EB; color:#8794A8; }
+QPushButton[variant="success"] { background:#16A36A; }
+QPushButton[variant="success"]:hover { background:#128457; }
+QPushButton[variant="purple"] { background:#7C3AED; }
+QPushButton[variant="purple"]:hover { background:#6D28D9; }
+QPushButton[variant="cyan"] { background:#0891B2; }
+QPushButton[variant="cyan"]:hover { background:#0E7490; }
+QPushButton[variant="warning"] { background:#EA8A17; }
+QPushButton[variant="warning"]:hover { background:#C76D0C; }
+QPushButton[variant="danger"] { background:#DC4B55; }
+QPushButton[variant="danger"]:hover { background:#BE3542; }
+QCheckBox { spacing:9px; color:#34445D; font-weight:650; padding:5px 4px; }
+QCheckBox::indicator { width:20px; height:20px; border:2px solid #A8B8CC; border-radius:6px; background:white; }
+QCheckBox::indicator:hover { border-color:#2563EB; background:#EFF6FF; }
+QCheckBox::indicator:checked { background:#16A36A; border:2px solid #128457; }
+QTableWidget,QTableView {
+ background:#FFFFFF; alternate-background-color:#F5F8FD; color:#26364F;
+ border:1px solid #DCE5F0; border-radius:12px; gridline-color:#E8EEF6;
+ selection-background-color:#DBEAFE; selection-color:#1E40AF; padding:5px;
+}
+QHeaderView::section {
+ background:#EAF1FF; color:#1E40AF; border:0; border-bottom:2px solid #BFD4FA;
+ padding:10px 7px; font-weight:800;
+}
+QTableWidget::item { padding:7px; border-bottom:1px solid #EDF1F7; }
+QScrollBar:vertical { background:#E9EFF7; width:11px; margin:4px 2px; border-radius:5px; }
+QScrollBar::handle:vertical { background:#A9BCD7; min-height:28px; border-radius:5px; }
+QToolTip { background:#172554; color:white; border:1px solid #3B82F6; border-radius:6px; padding:6px 9px; }
+"""
+
+def apply_application_theme(app: QApplication) -> None:
+    app.setStyle("Fusion")
+    available = set(QFontDatabase().families())
+    family = next((name for name in ("Vazirmatn", "Vazir", "Segoe UI", "Tahoma") if name in available), "Arial")
+    font = QFont(family, 10)
+    font.setHintingPreference(QFont.HintingPreference.PreferFullHinting)
+    app.setFont(font)
+    app.setStyleSheet(STYLE)
+
+def _variant(label: str) -> str:
+    if any(word in label for word in ("حذف", "پاک‌کردن")): return "danger"
+    if any(word in label for word in ("ذخیره", "ثبت", "افزودن")): return "success"
+    if any(word in label for word in ("استخراج", "ویرایش", "خروجی", "چاپ")): return "purple"
+    if any(word in label for word in ("بروزرسانی", "به‌روزرسانی", "جست‌وجو", "اعمال فیلتر")): return "cyan"
+    if any(word in label for word in ("لغو", "بازگشت")): return "warning"
+    return "primary"
+
+def decorate_window(window: QMainWindow) -> None:
+    style = window.style()
+    rules = (
+        (("ذخیره", "ثبت"), QStyle.StandardPixmap.SP_DialogSaveButton),
+        (("حذف", "پاک‌کردن"), QStyle.StandardPixmap.SP_TrashIcon),
+        (("افزودن", "انتخاب", "بازکردن"), QStyle.StandardPixmap.SP_DialogOpenButton),
+        (("بروزرسانی", "به‌روزرسانی"), QStyle.StandardPixmap.SP_BrowserReload),
+        (("استخراج", "فایل", "گزارش"), QStyle.StandardPixmap.SP_FileIcon),
+        (("ویرایش",), QStyle.StandardPixmap.SP_FileDialogDetailedView),
+        (("چاپ",), QStyle.StandardPixmap.SP_DialogHelpButton),
+        (("جست‌وجو", "فیلتر"), QStyle.StandardPixmap.SP_FileDialogContentsView),
+    )
+    for button in window.findChildren(QPushButton):
+        label = button.text()
+        button.setProperty("variant", _variant(label))
+        for words, icon_kind in rules:
+            if any(word in label for word in words):
+                button.setIcon(style.standardIcon(icon_kind))
+                break
+        button.setCursor(__import__("PySide6.QtCore", fromlist=["Qt"]).Qt.CursorShape.PointingHandCursor)
+        button.style().unpolish(button)
+        button.style().polish(button)
+    for tabs in window.findChildren(QTabWidget):
+        for index in range(tabs.count()):
+            title = tabs.tabText(index)
+            icon_kind = QStyle.StandardPixmap.SP_DialogSaveButton if "ثبت" in title else QStyle.StandardPixmap.SP_FileDialogListView
+            if "گزارش" in title:
+                icon_kind = QStyle.StandardPixmap.SP_FileDialogDetailedView
+            tabs.setTabIcon(index, style.standardIcon(icon_kind))
