@@ -99,8 +99,11 @@ class LocalStore:
             cursor = connection.execute(sql, [code, *values.values()])
             program_id = int(cursor.lastrowid)
             connection.executemany(
-                "INSERT INTO step_runs (program_id, step_key, status) VALUES (?, ?, 'pending')",
-                [(program_id, key) for key, _ in WORKFLOW_STEPS],
+                "INSERT INTO step_runs (program_id, step_key, status) VALUES (?, ?, ?)",
+                [
+                    (program_id, key, "skipped" if key == "review" and values.get("program_type") == "بازدید" else "pending")
+                    for key, _ in WORKFLOW_STEPS
+                ],
             )
             return program_id
 
