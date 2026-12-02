@@ -42,3 +42,38 @@ def test_docx_reader_rejects_non_docx_files(tmp_path):
         assert ".docx" in str(exc)
     else:
         raise AssertionError("Legacy .doc files must not be treated as DOCX.")
+
+
+def test_review_docx_preview_reads_paragraphs_and_tables_without_mapping(tmp_path):
+    from visitagent.document_reader import extract_review_document_text
+
+    path = tmp_path / "review.docx"
+    document = Document()
+    document.add_paragraph("گزارش بازبینه")
+    table = document.add_table(rows=1, cols=3)
+    table.rows[0].cells[0].text = "شرح بند"
+    table.rows[0].cells[1].text = "نمره"
+    table.rows[0].cells[2].text = "توضیحات"
+    row = table.add_row().cells
+    row[0].text = "رعایت دستورالعمل"
+    row[1].text = "90"
+    row[2].text = "مورد تأیید"
+    document.save(path)
+
+    result = extract_review_document_text(path)
+    assert "گزارش بازبینه" in result
+    assert "شرح بند | نمره | توضیحات" in result
+    assert "رعایت دستورالعمل | 90 | مورد تأیید" in result
+
+
+def test_review_docx_preview_rejects_non_docx(tmp_path):
+    from visitagent.document_reader import extract_review_document_text
+
+    path = tmp_path / "review.pdf"
+    path.write_text("not a Word file", encoding="utf-8")
+    try:
+        extract_review_document_text(path)
+    except ValueError as exc:
+        assert ".docx" in str(exc)
+    else:
+        raise AssertionError("Review preview must accept only DOCX files.")
