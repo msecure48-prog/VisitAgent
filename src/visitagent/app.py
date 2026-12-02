@@ -388,6 +388,13 @@ class ProgramWorkflowDialog(QDialog):
         agreements_layout.addLayout(agreement_actions)
         self.agreements_box.setLayout(agreements_layout)
 
+        self.commendations_box = self._build_personnel_action_box(
+            "۵. تشویقات", "commendation", 113
+        )
+        self.discipline_box = self._build_personnel_action_box(
+            "۶. تنبیهات", "discipline", 116
+        )
+
         self.personnel_table = QTableWidget(0, 1)
         self.personnel_table.setHorizontalHeaderLabels(["شماره پرسنلی اعضای گروه"])
         self.personnel_table.horizontalHeader().setStretchLastSection(True)
@@ -409,6 +416,8 @@ class ProgramWorkflowDialog(QDialog):
         layout.addWidget(save_organization, alignment=Qt.AlignmentFlag.AlignLeft)
         layout.addWidget(self.review_box)
         layout.addWidget(self.agreements_box)
+        layout.addWidget(self.commendations_box)
+        layout.addWidget(self.discipline_box)
         form = QFormLayout()
         form.addRow("وضعیت جدید:", self.status_input)
         form.addRow("شرح / نتیجه:", self.detail_input)
@@ -425,6 +434,125 @@ class ProgramWorkflowDialog(QDialog):
             self.supervision_days_input.setValue(saved_organization["supervision_days"])
             self.distance_input.setValue(saved_organization["distance_km"] or 0)
         self.refresh()
+
+    def _build_personnel_action_box(
+        self, title: str, action_type: str, article_number: int
+    ) -> QGroupBox:
+        box = QGroupBox(title)
+        layout = QVBoxLayout()
+        table = QTableWidget(0, 4)
+        table.setHorizontalHeaderLabels(
+            ["شماره پرسنلی", "ماده", "صادرکننده / تأییدکننده", "علت"]
+        )
+        table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        table.horizontalHeader().setStretchLastSection(True)
+        setattr(self, f"{action_type}_table", table)
+        layout.addWidget(table)
+        buttons = QHBoxLayout()
+        add_button = QPushButton(f"افزودن {title.split('. ', 1)[-1]}")
+        add_button.clicked.connect(
+            lambda _checked=False, kind=action_type: self.add_personnel_action(kind)
+        )
+        edit_button = QPushButton("ویرایش مورد انتخاب‌شده")
+        edit_button.clicked.connect(
+            lambda _checked=False, kind=action_type: self.edit_personnel_action(kind)
+        )
+        delete_button = QPushButton("حذف مورد انتخاب‌شده")
+        delete_button.clicked.connect(
+            lambda _checked=False, kind=action_type: self.delete_personnel_action(kind)
+        )
+        buttons.addWidget(add_button)
+        buttons.addWidget(edit_button)
+        buttons.addWidget(delete_button)
+        buttons.addStretch(1)
+        layout.addLayout(buttons)
+        box.setLayout(layout)
+        return box
+
+    def refresh_personnel_actions(self) -> None:
+        for action_type in ("commendation", "discipline"):
+            table = getattr(self, f"{action_type}_table")
+            rows = self.store.list_personnel_actions(self.program_id, action_type)
+            table.setRowCount(len(rows))
+            for row_index, record in enumerate(rows):
+                values = (
+                    record["personnel_code"], record["article_number"],
+                    record["issuer"], record["reason"],
+                )
+                for column, value in enumerate(values):
+                    item = QTableWidgetItem(str(value))
+                    if column == 0:
+                        item.setData(Qt.ItemDataRole.UserRole, record["id"])
+                    table.setItem(row_index, column, item)
+
+    def add_personnel_action(self, action_type: str) -> None:
+        code, accepted = QInputDialog.getText(
+            self, "شماره پرسنلی", "شماره پرسنلی فرد:"
+        )
+        if not accepted:
+            return
+        reason, accepted = QInputDialog.getMultiLineText(
+            self, "علت", "علت تشویق / تنبیه:"
+        )
+        if not accepted:
+            return
+        try:
+            self.store.add_personnel_action(
+                self.program_id, action_type, code, reason, "فرمانده"
+            )
+        except ValueError as exc:
+            QMessageBox.warning(self, "ثبت ناموفق", str(exc))
+            return
+        self.refresh_personnel_actions()
+
+    def _selected_action_id(self, action_type: str) -> int | None:
+        table = getattr(self, f"{action_type}_table")
+        row = table.currentRow()
+        if row < 0:
+            QMessageBox.information(self, "انتخاب مورد", "ابتدا یک مورد را انتخاب کنید.")
+            return None
+        item = table.item(row, 0)
+        return int(item.data(Qt.ItemDataRole.UserRole)) if item else None
+
+    def edit_personnel_action(self, action_type: str) -> None:
+        action_id = self._selected_action_id(action_type)
+        if action_id is None:
+            return
+        table = getattr(self, f"{action_type}_table")
+        row = table.currentRow()
+        code, accepted = QInputDialog.getText(
+            self, "ویرایش شماره پرسنلی", "شماره پرسنلی:",
+            text=table.item(row, 0).text(),
+        )
+        if not accepted:
+            return
+        reason, accepted = QInputDialog.getMultiLineText(
+            self, "ویرایش علت", "علت:", table.item(row, 3).text()
+        )
+        if not accepted:
+            return
+        try:
+            self.store.update_personnel_action(
+                action_id, code, reason, table.item(row, 2).text()
+            )
+        except ValueError as exc:
+            QMessageBox.warning(self, "ویرایش ناموفق", str(exc))
+            return
+        self.refresh_personnel_actions()
+
+    def delete_personnel_action(self, action_type: str) -> None:
+        action_id = self._selected_action_id(action_type)
+        if action_id is None:
+            return
+        answer = QMessageBox.question(
+            self, "تأیید حذف", "این مورد از پرونده محلی حذف شود؟",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer == QMessageBox.StandardButton.Yes:
+            self.store.delete_personnel_action(action_id)
+            self.refresh_personnel_actions()
 
     def save_organization(self) -> None:
         distance = self.distance_input.value()
@@ -639,6 +767,7 @@ class ProgramWorkflowDialog(QDialog):
                 self.step_table.setItem(index, column, item)
         self.refresh_review_targets()
         self.refresh_agreements()
+        self.refresh_personnel_actions()
         people = self.store.list_personnel(self.program_id, "group")
         self.personnel_table.setRowCount(len(people))
         for index, code in enumerate(people):
