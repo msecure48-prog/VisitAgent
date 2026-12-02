@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS programs (
     end_date TEXT NOT NULL DEFAULT '',
     program_type TEXT NOT NULL DEFAULT '',
     inspection_type TEXT NOT NULL DEFAULT '',
-    status TEXT NOT NULL DEFAULT 'draft',
+    status TEXT NOT NULL DEFAULT 'پیش‌نویس',
     current_step TEXT NOT NULL DEFAULT 'details',
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -70,14 +70,27 @@ class LocalStore:
             connection.executescript(SCHEMA)
 
     def create_program(self, program_code: str, **fields: str) -> int:
+        """Create a local program record and return its database ID."""
+        code = program_code.strip()
+        if not code:
+            raise ValueError("program_code cannot be empty")
         allowed = {
             "visitor_unit", "visited_unit", "start_date", "end_date",
             "program_type", "inspection_type",
         }
-        values = {key: value for key, value in fields.items() if key in allowed}
+        values = {key: value.strip() for key, value in fields.items() if key in allowed}
         columns = ["program_code", *values]
         placeholders = ", ".join("?" for _ in columns)
         sql = f"INSERT INTO programs ({', '.join(columns)}) VALUES ({placeholders})"
         with self.connect() as connection:
-            cursor = connection.execute(sql, [program_code, *values.values()])
+            cursor = connection.execute(sql, [code, *values.values()])
             return int(cursor.lastrowid)
+
+    def list_programs(self) -> list[sqlite3.Row]:
+        """Return saved programs, newest first."""
+        with self.connect() as connection:
+            return connection.execute(
+                """SELECT id, program_code, visitor_unit, visited_unit, start_date,
+                          end_date, program_type, inspection_type, status, current_step
+                   FROM programs ORDER BY id DESC"""
+            ).fetchall()
