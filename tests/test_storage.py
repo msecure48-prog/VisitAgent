@@ -40,7 +40,16 @@ def test_new_program_gets_seven_pending_steps(tmp_path):
     program_id = make_program(store)
     steps = store.list_steps(program_id)
     assert [row["step_key"] for row in steps] == [key for key, _ in WORKFLOW_STEPS]
-    assert {row["status"] for row in steps} == {"pending"}
+    statuses = {row["step_key"]: row["status"] for row in steps}
+    assert statuses == {
+        "organization": "pending",
+        "group": "pending",
+        "review": "pending",
+        "agreements": "pending",
+        "commendations": "skipped",
+        "discipline": "skipped",
+        "report": "pending",
+    }
 
 
 def test_step_progress_survives_reopening_database(tmp_path):
