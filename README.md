@@ -18,7 +18,7 @@ VisitAgent is an offline-first Windows desktop application intended to help prep
 - Create and manage one program or a sequential batch of programs.
 - Save each program and its source files locally so work can resume after the app closes or the intranet disconnects.
 - Enter program code, visitor/visited units, dates, program type, visit/inspection type, and personnel codes.
-- Extract text and tables from DOCX, XLSX, PPTX, and text-based PDF files into a reviewable preview before any portal submission. Scanned PDFs and images are detected and flagged for the offline OCR stage; OCR is not yet bundled.
+- Extract text and tables from DOCX, XLSX, PPTX, and text-based PDF files into a reviewable preview before any portal submission. Scanned PDFs and images are detected and passed to the optional local Tesseract OCR adapter. OCR requires a local Tesseract executable plus the Persian `fas.traineddata` model; these runtime assets are not yet bundled in the Windows artifact.
 - Handle inspection checklist rows in batches of five, verifying each save.
 - For visit programs, the local report section accepts scanned image files; for inspection programs, it accepts common Word, Excel, PowerPoint, PDF, and image files. The original file is copied into that program's local folder and indexed by SHA-256. Portal upload is not implemented yet.
 - Generate searchable reports with combined filters and Excel export. PDF export and printing are planned for a later reporting increment.
@@ -129,6 +129,7 @@ A GitHub Actions workflow runs tests and creates a Windows x64 PyInstaller folde
 
 - The local extraction API reads DOCX paragraphs/tables, XLSX worksheet values, PPTX slide text/tables, and text-based PDF pages.
 - Extraction output is normalized into ordered sections and includes source path, file type, warnings, and an OCR-needed flag.
-- Scanned PDF pages and image files are detected but not yet OCR-processed. The next increment will bundle a Persian-capable OCR engine and its language data for fully offline use.
+- Scanned PDF pages and image files are detected but not yet OCR-processed. The OCR adapter runs locally with no network calls. The next increment must bundle and verify the Windows Tesseract runtime and Persian language data for turnkey offline use.
 - Legacy binary Office formats (.doc, .xls, .ppt) are not supported by this first extraction engine; convert them to DOCX, XLSX, or PPTX before importing.
+- The OCR adapter searches the app's `resources/ocr` folders first, then a local Tesseract installation; it requires `fas.traineddata` and reports a clear warning when either asset is missing.
 - The extractor is read-only and does not submit or modify portal records.
