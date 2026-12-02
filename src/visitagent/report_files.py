@@ -40,7 +40,11 @@ def copy_report_file(
             )
         return expected
 
-    shutil.copy2(source_path, destination_path)
+    try:
+        shutil.copy2(source_path, destination_path)
+    except OSError:
+        destination_path.unlink(missing_ok=True)
+        raise
     actual = sha256_file(destination_path)
     if actual != expected:
         try:
