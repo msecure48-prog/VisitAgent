@@ -73,6 +73,8 @@ A GitHub Actions workflow runs tests and creates a Windows x64 PyInstaller folde
 - Each program receives seven local workflow checkpoints: organization, group, review, agreements, commendations, discipline, and report.
 - The organization section stores travel mode, supervision duration, and optional distance.
 - Group personnel codes are stored per program and role, with duplicate prevention and edit/delete operations.
+- Agreements can be added, edited, and deleted locally. Follow-up defaults to "no" and can be changed per agreement.
+- The current agreement UI accepts the description manually. DOCX table extraction and source-file review are not implemented yet; when added, only the agreement-description column will be imported, never the executing-unit or deadline columns.
 - Inspection programs can store a review target and checklist rows locally. Score is validated from 0 to 100 and execution quality from 0 to 4; own/superior rank values are preserved as text because their exact portal rules have not yet been confirmed.
 - Review date is constrained to the program end date. Visit programs cannot create review targets and their review section is hidden.
 - These local controls do not submit data to the intranet portal.
