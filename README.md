@@ -18,7 +18,7 @@ VisitAgent is an offline-first Windows desktop application intended to help prep
 - Create and manage one program or a sequential batch of programs.
 - Save each program and its source files locally so work can resume after the app closes or the intranet disconnects.
 - Enter program code, visitor/visited units, dates, program type, visit/inspection type, and personnel codes.
-- Read source documents and let the operator review extracted values before any portal submission.
+- Extract text and tables from DOCX, XLSX, PPTX, and text-based PDF files into a reviewable preview before any portal submission. Scanned PDFs and images are detected and flagged for the offline OCR stage; OCR is not yet bundled.
 - Handle inspection checklist rows in batches of five, verifying each save.
 - For visit programs, the local report section accepts scanned image files; for inspection programs, it accepts common Word, Excel, PowerPoint, PDF, and image files. The original file is copied into that program's local folder and indexed by SHA-256. Portal upload is not implemented yet.
 - Generate searchable reports with combined filters and Excel export. PDF export and printing are planned for a later reporting increment.
@@ -87,7 +87,7 @@ A GitHub Actions workflow runs tests and creates a Windows x64 PyInstaller folde
 - PySide6 desktop UI
 - SQLite local database
 - Playwright browser automation, after the portal DOM and workflow are inspected
-- Document readers for DOCX, XLSX, PDF, and images; OCR engine to be selected and bundled after sample-file tests
+- Document extraction for DOCX, XLSX, PPTX, and PDF; offline Persian OCR integration is the next implementation increment
 - PyInstaller Windows build
 
 ## Release readiness checklist
@@ -123,3 +123,12 @@ A GitHub Actions workflow runs tests and creates a Windows x64 PyInstaller folde
 - Input controls use consistent spacing, borders, and focus treatment.
 - The application selects an installed Vazirmatn/Vazir font when available, with Segoe UI/Tahoma fallbacks for offline Windows systems.
 - Workflow and reporting dialogs share the same application theme and semantic action icons.
+
+
+## Document extraction engine
+
+- The local extraction API reads DOCX paragraphs/tables, XLSX worksheet values, PPTX slide text/tables, and text-based PDF pages.
+- Extraction output is normalized into ordered sections and includes source path, file type, warnings, and an OCR-needed flag.
+- Scanned PDF pages and image files are detected but not yet OCR-processed. The next increment will bundle a Persian-capable OCR engine and its language data for fully offline use.
+- Legacy binary Office formats (.doc, .xls, .ppt) are not supported by this first extraction engine; convert them to DOCX, XLSX, or PPTX before importing.
+- The extractor is read-only and does not submit or modify portal records.
