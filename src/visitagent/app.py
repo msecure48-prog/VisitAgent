@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
 )
 
 from visitagent.file_types import REPORT_FILE_EXTENSIONS
+from visitagent.demo_data import create_demo_program
 from visitagent.report_files import copy_report_file, sha256_file
 from visitagent.storage import LocalStore, WORKFLOW_STEPS
 from visitagent.document_reader import extract_agreement_descriptions, extract_review_document_text
@@ -215,10 +216,15 @@ class MainWindow(QMainWindow):
         refresh_button.clicked.connect(self.refresh_programs)
         open_button = QPushButton("بازکردن پرونده و ادامه مراحل")
         open_button.clicked.connect(self.open_selected_program)
+        demo_button = QPushButton("ساخت پرونده نمونه آزمایشی")
+        demo_button.setObjectName("secondaryActionButton")
+        demo_button.setToolTip("ایجاد اطلاعات ساختگی برای آزمایش همه بخش‌ها؛ بدون اتصال به اداره")
+        demo_button.clicked.connect(self.create_demo_record)
         self.program_table.cellDoubleClicked.connect(lambda _row, _column: self.open_selected_program())
         actions = QHBoxLayout()
         actions.addWidget(open_button)
         actions.addWidget(refresh_button)
+        actions.addWidget(demo_button)
         actions.addStretch(1)
         layout = QVBoxLayout()
         layout.addWidget(self.program_table)
@@ -337,6 +343,29 @@ class MainWindow(QMainWindow):
             return
         ProgramWorkflowDialog(self.store, program["id"], self).exec()
         self.refresh_programs()
+
+    def create_demo_record(self) -> None:
+        """Create a synthetic record so every section can be explored offline."""
+        try:
+            program_id = create_demo_program(self.store)
+        except (OSError, ValueError) as exc:
+            QMessageBox.critical(
+                self, "ساخت پرونده آزمایشی ناموفق بود",
+                f"پرونده نمونه ساخته نشد.\\n{exc}",
+            )
+            return
+        self.refresh_programs()
+        QMessageBox.information(
+            self, "پرونده آزمایشی آماده است",
+            "پرونده DEMO-1405-001 با اطلاعات ساختگی ساخته شد.\\n"
+            "از فهرست آن را باز کنید و همه بخش‌ها را آزمایش کنید.\\n"
+            "هیچ اطلاعاتی به سامانه اداره ارسال نشده است.",
+        )
+        for row in range(self.program_table.rowCount()):
+            item = self.program_table.item(row, 0)
+            if item and item.text() == "DEMO-1405-001":
+                self.program_table.selectRow(row)
+                break
 
     def refresh_programs(self) -> None:
         rows = self.store.list_programs()
