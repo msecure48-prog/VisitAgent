@@ -29,12 +29,13 @@ from PySide6.QtWidgets import (
     QTabWidget,
     QTableWidget,
     QTableWidgetItem,
+    QTextEdit,
     QVBoxLayout,
     QWidget,
 )
 
 from visitagent.storage import LocalStore, WORKFLOW_STEPS
-from visitagent.document_reader import extract_agreement_descriptions
+from visitagent.document_reader import extract_agreement_descriptions, extract_review_document_text
 from visitagent.reports import ReportDialog
 from visitagent.theme import apply_application_theme, decorate_window
 
@@ -417,6 +418,14 @@ class ProgramWorkflowDialog(QDialog):
         target_form.addRow("کد / شماره بازبینه:", self.review_target_code)
         target_form.addRow("تاریخ بازبینه:", self.review_date_input)
         review_layout.addLayout(target_form)
+        review_file_hint = QLabel(
+            "فایل Word بازبینه را می‌توانید برای پیش‌نمایش متن و جدول‌ها باز کنید. تا زمان تأیید ساختار واقعی فایل، نمرات و توضیحات به‌صورت خودکار به فیلدها نگاشت یا ثبت نمی‌شوند."
+        )
+        review_file_hint.setWordWrap(True)
+        review_layout.addWidget(review_file_hint)
+        preview_review_file = QPushButton("پیش‌نمایش فایل Word بازبینه")
+        preview_review_file.clicked.connect(self.preview_review_docx)
+        review_layout.addWidget(preview_review_file, alignment=Qt.AlignmentFlag.AlignLeft)
         add_target = QPushButton("ثبت بازبینه")
         add_target.clicked.connect(self.add_review_target)
         review_layout.addWidget(add_target, alignment=Qt.AlignmentFlag.AlignLeft)
@@ -727,6 +736,36 @@ class ProgramWorkflowDialog(QDialog):
             return
         QMessageBox.information(self, "ذخیره شد", "اطلاعات سازماندهی در پرونده محلی ذخیره شد.")
         self.refresh()
+
+    def preview_review_docx(self) -> None:
+        file_path, _ = QFileDialog.getOpenFileName(
+            self, "انتخاب فایل Word بازبینه", "", "Word Document (*.docx)"
+        )
+        if not file_path:
+            return
+        try:
+            extracted_text = extract_review_document_text(file_path)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "خواندن فایل بازبینه ناموفق بود", str(exc))
+            return
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle("پیش‌نمایش محتوای Word بازبینه")
+        dialog.resize(760, 560)
+        layout = QVBoxLayout(dialog)
+        notice = QLabel(
+            "این پیش‌نمایش فقط متن و جدول‌های فایل را نشان می‌دهد؛ هیچ نمره یا توضیحی هنوز به فیلدهای بازبینه نگاشت یا در پرونده ثبت نشده است."
+        )
+        notice.setWordWrap(True)
+        content = QTextEdit()
+        content.setReadOnly(True)
+        content.setPlainText(extracted_text)
+        close_button = QPushButton("بستن")
+        close_button.clicked.connect(dialog.accept)
+        layout.addWidget(notice)
+        layout.addWidget(content)
+        layout.addWidget(close_button, alignment=Qt.AlignmentFlag.AlignLeft)
+        dialog.exec()
 
     def refresh_review_targets(self) -> None:
         current_id = self.review_target_combo.currentData()
