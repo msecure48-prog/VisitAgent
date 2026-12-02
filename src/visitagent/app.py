@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
 from visitagent.storage import LocalStore, WORKFLOW_STEPS
 from visitagent.document_reader import extract_agreement_descriptions
 from visitagent.reports import ReportDialog
+from visitagent.theme import apply_application_theme, decorate_window
 
 
 def data_directory() -> Path:
@@ -68,6 +69,7 @@ class MainWindow(QMainWindow):
             "حالت محلی — هنوز به سامانه اداره متصل نشده است. اطلاعات فعلاً فقط روی همین رایانه ذخیره می‌شود."
         )
         self.connection_note.setWordWrap(True)
+        self.connection_note.setObjectName("statusBanner")
 
         self.tabs = QTabWidget()
         self.tabs.addTab(self._build_entry_tab(), "ثبت برنامه")
@@ -75,6 +77,8 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self._build_reports_tab(), "گزارش‌گیری")
 
         root = QVBoxLayout()
+        root.setContentsMargins(22, 20, 22, 22)
+        root.setSpacing(16)
         root.addWidget(heading)
         root.addWidget(self.connection_note)
         root.addWidget(self.tabs)
@@ -82,17 +86,6 @@ class MainWindow(QMainWindow):
         central.setLayout(root)
         self.setCentralWidget(central)
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
-        self.setStyleSheet(
-            "QMainWindow, QWidget { background: #f5f7fb; color: #172033; }"
-            "QLabel { font-size: 14px; padding: 5px; }"
-            "QLabel#appTitle { font-size: 24px; font-weight: 700; padding: 10px 5px; }"
-            "QLineEdit, QComboBox, QTableWidget { background: white; border: 1px solid #cbd5e1;"
-            " border-radius: 6px; padding: 7px; font-size: 14px; }"
-            "QPushButton { background: #1769aa; color: white; border: 0; border-radius: 6px;"
-            " padding: 9px 18px; font-weight: 600; }"
-            "QPushButton:hover { background: #12558b; }"
-            "QTabBar::tab { padding: 10px 22px; }"
-        )
         self.refresh_programs()
 
 
@@ -1060,7 +1053,9 @@ class ProgramWorkflowDialog(QDialog):
 
 def main() -> int:
     app = QApplication(sys.argv)
+    apply_application_theme(app)
     window = MainWindow()
+    decorate_window(window)
     window.show()
     return app.exec()
 
