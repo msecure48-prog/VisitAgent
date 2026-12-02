@@ -162,6 +162,99 @@ class LocalStore:
             )
             return program_id
 
+
+    def search_program_reports(self, filters: dict[str, str] | None = None) -> list[sqlite3.Row]:
+        """Search programs using combined filters and derived workflow completion state."""
+        values = filters or {}
+        date_from = values.get("date_from", "").strip()
+        date_to = values.get("date_to", "").strip()
+        date_pattern = __import__("re").compile(r"^\\d{4}/\\d{2}/\\d{2}$")
+        for label, date_value in (("date_from", date_from), ("date_to", date_to)):
+            if date_value and not date_pattern.fullmatch(date_value):
+                raise ValueError(f"{label} must use YYYY/MM/DD format.")
+        if date_from and date_to and date_from > date_to:
+            raise ValueError("date_from cannot be after date_to.")
+
+        sql = """
+            WITH program_report AS (
+                SELECT p.id, p.program_code, p.visitor_unit, p.visited_unit,
+                       p.start_date, p.end_date, p.program_type, p.inspection_type,
+                       p.status AS saved_status, p.current_step,
+                       CASE
+                         WHEN EXISTS (
+                           SELECT 1 FROM step_runs s
+                           WHERE s.program_id = p.id AND s.status = 'failed'
+                         ) THEN 'خطادار'
+                         WHEN NOT EXISTS (
+                           SELECT 1 FROM step_runs s
+                           WHERE s.program_id = p.id
+                             AND s.status NOT IN ('completed', 'skipped')
+                         ) THEN 'تکمیل‌شده'
+                         ELSE 'ناقص'
+                       END AS completion_status,
+                       (SELECT group_concat(personnel_code, '، ') FROM personnel pe
+                        WHERE pe.program_id = p.id AND pe.role = 'group') AS group_personnel,
+                       (SELECT group_concat(personnel_code, '، ') FROM personnel_actions pa
+                        WHERE pa.program_id = p.id AND pa.action_type = 'commendation') AS commendation_personnel,
+                       (SELECT group_concat(personnel_code, '، ') FROM personnel_actions pa
+                        WHERE pa.program_id = p.id AND pa.action_type = 'discipline') AS discipline_personnel
+                FROM programs p
+            )
+            SELECT * FROM program_report WHERE 1 = 1
+        """
+        clauses: list[str] = []
+        params: list[str] = []
+        text_filters = {
+            "program_code": "program_code",
+            "visitor_unit": "visitor_unit",
+            "visited_unit": "visited_unit",
+            "inspection_type": "inspection_type",
+        }
+        for key, column in text_filters.items():
+            value = values.get(key, "").strip()
+            if value:
+                clauses.append(f"{column} LIKE ?")
+                params.append(f"%{value}%")
+        program_type = values.get("program_type", "").strip()
+        if program_type:
+            clauses.append("program_type = ?")
+            params.append(program_type)
+        completion_status = values.get("completion_status", "").strip()
+        if completion_status:
+            if completion_status not in {"تکمیل‌شده", "ناقص", "خطادار"}:
+                raise ValueError("Invalid completion status filter.")
+            clauses.append("completion_status = ?")
+            params.append(completion_status)
+        if date_from:
+            clauses.append("end_date >= ?")
+            params.append(date_from)
+        if date_to:
+            clauses.append("start_date <= ?")
+            params.append(date_to)
+        for key, role, table in (
+            ("group_personnel", "group", "personnel"),
+            ("commendation_personnel", "commendation", "personnel_actions"),
+            ("discipline_personnel", "discipline", "personnel_actions"),
+        ):
+            value = values.get(key, "").strip()
+            if value:
+                if table == "personnel":
+                    clauses.append(
+                        "EXISTS (SELECT 1 FROM personnel f WHERE f.program_id = id "
+                        "AND f.role = ? AND f.personnel_code LIKE ?)"
+                    )
+                else:
+                    clauses.append(
+                        "EXISTS (SELECT 1 FROM personnel_actions f WHERE f.program_id = id "
+                        "AND f.action_type = ? AND f.personnel_code LIKE ?)"
+                    )
+                params.extend((role, f"%{value}%"))
+        if clauses:
+            sql += " AND " + " AND ".join(clauses)
+        sql += " ORDER BY start_date DESC, id DESC"
+        with self.connect() as connection:
+            return connection.execute(sql, params).fetchall()
+
     def list_programs(self) -> list[sqlite3.Row]:
         """Return saved programs, newest first."""
         with self.connect() as connection:
