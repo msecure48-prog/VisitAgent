@@ -76,8 +76,8 @@ def create_demo_program(store: LocalStore) -> int:
     report_dir.mkdir(parents=True, exist_ok=True)
     report_path = report_dir / "DEMO-report.txt"
     report_bytes = (
-        "VisitAgent demonstration report\\n"
-        "This is synthetic test content only.\\n"
+        "VisitAgent demonstration report\n"
+        "This is synthetic test content only.\n"
     ).encode("utf-8")
     report_path.write_bytes(report_bytes)
     digest = hashlib.sha256(report_bytes).hexdigest()
@@ -91,7 +91,7 @@ def create_demo_program(store: LocalStore) -> int:
                 program_id,
                 key,
                 "in_progress",
-                "فایل نمونه فقط در رایانه ذخیره شده است؛ اتصال و بارگذاری اداره در این نسخه شبیه‌سازی نمی‌شود.",
+                "فایل نمونه فقط در رایانه ذخیره شده است؛ بارگذاری در سامانه اداره انجام نشده و این مرحله فقط شبیه‌سازی می‌شود.",
             )
         else:
             store.update_step(
