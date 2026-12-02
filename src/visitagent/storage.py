@@ -240,12 +240,12 @@ class LocalStore:
             if value:
                 if table == "personnel":
                     clauses.append(
-                        "EXISTS (SELECT 1 FROM personnel f WHERE f.program_id = id "
+                        "EXISTS (SELECT 1 FROM personnel f WHERE f.program_id = program_report.id "
                         "AND f.role = ? AND f.personnel_code LIKE ?)"
                     )
                 else:
                     clauses.append(
-                        "EXISTS (SELECT 1 FROM personnel_actions f WHERE f.program_id = id "
+                        "EXISTS (SELECT 1 FROM personnel_actions f WHERE f.program_id = program_report.id "
                         "AND f.action_type = ? AND f.personnel_code LIKE ?)"
                     )
                 params.extend((role, f"%{value}%"))
