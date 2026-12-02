@@ -72,8 +72,6 @@ class MainWindow(QMainWindow):
         self.tabs = QTabWidget()
         self.tabs.addTab(self._build_entry_tab(), "ثبت برنامه")
         self.tabs.addTab(self._build_list_tab(), "برنامه‌های ذخیره‌شده")
-        reports_button = QPushButton("بازکردن گزارش‌گیری پیشرفته")
-        reports_button.clicked.connect(self.open_reports)
         self.tabs.addTab(self._build_reports_tab(), "گزارش‌گیری")
 
         root = QVBoxLayout()
