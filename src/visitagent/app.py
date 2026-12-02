@@ -15,6 +15,8 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
+    QDialog,
+    QInputDialog,
     QMessageBox,
     QPushButton,
     QTabWidget,
@@ -24,7 +26,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from visitagent.storage import LocalStore
+from visitagent.storage import LocalStore, WORKFLOW_STEPS
 
 
 def data_directory() -> Path:
@@ -146,9 +148,16 @@ class MainWindow(QMainWindow):
         self.program_table.horizontalHeader().setStretchLastSection(True)
         refresh_button = QPushButton("بروزرسانی فهرست")
         refresh_button.clicked.connect(self.refresh_programs)
+        open_button = QPushButton("بازکردن پرونده و ادامه مراحل")
+        open_button.clicked.connect(self.open_selected_program)
+        self.program_table.cellDoubleClicked.connect(lambda _row, _column: self.open_selected_program())
+        actions = QHBoxLayout()
+        actions.addWidget(open_button)
+        actions.addWidget(refresh_button)
+        actions.addStretch(1)
         layout = QVBoxLayout()
         layout.addWidget(self.program_table)
-        layout.addWidget(refresh_button, alignment=Qt.AlignmentFlag.AlignLeft)
+        layout.addLayout(actions)
         page.setLayout(layout)
         return page
 
@@ -209,6 +218,22 @@ class MainWindow(QMainWindow):
             field.clear()
         self.inspection_type_input.setCurrentText("")
 
+    def open_selected_program(self) -> None:
+        row = self.program_table.currentRow()
+        if row < 0:
+            QMessageBox.information(self, "انتخاب برنامه", "ابتدا یک برنامه را از فهرست انتخاب کنید.")
+            return
+        code_item = self.program_table.item(row, 0)
+        if code_item is None:
+            return
+        code = code_item.text()
+        program = next((p for p in self.store.list_programs() if p["program_code"] == code), None)
+        if program is None:
+            QMessageBox.warning(self, "پرونده پیدا نشد", "اطلاعات برنامه در پایگاه داده موجود نیست.")
+            return
+        ProgramWorkflowDialog(self.store, program["id"], self).exec()
+        self.refresh_programs()
+
     def refresh_programs(self) -> None:
         rows = self.store.list_programs()
         self.program_table.setRowCount(len(rows))
@@ -221,6 +246,109 @@ class MainWindow(QMainWindow):
                 item = QTableWidgetItem(str(value or ""))
                 item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                 self.program_table.setItem(row_index, column, item)
+
+
+
+class ProgramWorkflowDialog(QDialog):
+    """Local program file with resumable step status and group personnel."""
+
+    STATUS_LABELS = {
+        "pending": "در انتظار", "in_progress": "در حال انجام",
+        "completed": "تکمیل‌شده", "failed": "خطادار", "skipped": "نیاز نیست",
+    }
+
+    def __init__(self, store: LocalStore, program_id: int, parent=None) -> None:
+        super().__init__(parent)
+        self.store = store
+        self.program_id = program_id
+        self.setWindowTitle("پرونده برنامه و مراحل اجرا")
+        self.resize(820, 620)
+        self.step_table = QTableWidget(0, 3)
+        self.step_table.setHorizontalHeaderLabels(["مرحله", "وضعیت", "شرح / نتیجه"])
+        self.step_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.step_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.step_table.horizontalHeader().setStretchLastSection(True)
+        self.status_input = QComboBox()
+        for label, value in [
+            ("در انتظار", "pending"), ("در حال انجام", "in_progress"),
+            ("تکمیل‌شده", "completed"), ("خطادار", "failed"), ("نیاز نیست", "skipped"),
+        ]:
+            self.status_input.addItem(label, value)
+        self.detail_input = QLineEdit()
+        self.detail_input.setPlaceholderText("یادداشت یا نتیجه این مرحله")
+        save_step = QPushButton("ذخیره وضعیت مرحله انتخاب‌شده")
+        save_step.clicked.connect(self.save_step)
+        self.personnel_table = QTableWidget(0, 1)
+        self.personnel_table.setHorizontalHeaderLabels(["شماره پرسنلی اعضای گروه"])
+        self.personnel_table.horizontalHeader().setStretchLastSection(True)
+        add_person = QPushButton("افزودن عضو گروه")
+        add_person.clicked.connect(self.add_group_member)
+        layout = QVBoxLayout()
+        layout.addWidget(QLabel("هفت مرحله پرونده — وضعیت‌ها به‌صورت محلی ذخیره می‌شوند."))
+        layout.addWidget(self.step_table)
+        form = QFormLayout()
+        form.addRow("وضعیت جدید:", self.status_input)
+        form.addRow("شرح / نتیجه:", self.detail_input)
+        layout.addLayout(form)
+        layout.addWidget(save_step, alignment=Qt.AlignmentFlag.AlignLeft)
+        layout.addWidget(QLabel("اعضای گروه"))
+        layout.addWidget(self.personnel_table)
+        layout.addWidget(add_person, alignment=Qt.AlignmentFlag.AlignLeft)
+        self.setLayout(layout)
+        self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        self.refresh()
+
+    def refresh(self) -> None:
+        names = dict(WORKFLOW_STEPS)
+        steps = self.store.list_steps(self.program_id)
+        self.step_table.setRowCount(len(steps))
+        for index, step in enumerate(steps):
+            values = (
+                names.get(step["step_key"], step["step_key"]),
+                self.STATUS_LABELS.get(step["status"], step["status"]),
+                step["details"],
+            )
+            for column, value in enumerate(values):
+                item = QTableWidgetItem(str(value or ""))
+                if column == 0:
+                    item.setData(Qt.ItemDataRole.UserRole, step["step_key"])
+                self.step_table.setItem(index, column, item)
+        people = self.store.list_personnel(self.program_id, "group")
+        self.personnel_table.setRowCount(len(people))
+        for index, code in enumerate(people):
+            self.personnel_table.setItem(index, 0, QTableWidgetItem(code))
+
+    def save_step(self) -> None:
+        row = self.step_table.currentRow()
+        if row < 0:
+            QMessageBox.information(self, "انتخاب مرحله", "ابتدا یک مرحله را انتخاب کنید.")
+            return
+        key_item = self.step_table.item(row, 0)
+        if key_item is None:
+            return
+        try:
+            self.store.update_step(
+                self.program_id, key_item.data(Qt.ItemDataRole.UserRole),
+                self.status_input.currentData(), self.detail_input.text().strip(),
+            )
+        except (ValueError, OSError) as exc:
+            QMessageBox.critical(self, "ذخیره ناموفق", str(exc))
+            return
+        self.detail_input.clear()
+        self.refresh()
+
+    def add_group_member(self) -> None:
+        code, accepted = QInputDialog.getText(self, "عضو گروه", "شماره پرسنلی:")
+        if not accepted:
+            return
+        try:
+            added = self.store.add_personnel(self.program_id, code, "group")
+        except ValueError as exc:
+            QMessageBox.warning(self, "شماره نامعتبر", str(exc))
+            return
+        if not added:
+            QMessageBox.information(self, "عضو تکراری", "این شماره قبلاً در اعضای گروه ثبت شده است.")
+        self.refresh()
 
 
 def main() -> int:
