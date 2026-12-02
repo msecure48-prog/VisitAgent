@@ -21,7 +21,7 @@ VisitAgent is an offline-first Windows desktop application intended to help prep
 - Read source documents and let the operator review extracted values before any portal submission.
 - Handle inspection checklist rows in batches of five, verifying each save.
 - For visit programs, the local report section accepts scanned image files; for inspection programs, it accepts common Word, Excel, PowerPoint, PDF, and image files. The original file is copied into that program's local folder and indexed by SHA-256. Portal upload is not implemented yet.
-- Generate searchable reports with combined filters and Excel/PDF export.
+- Generate searchable reports with combined filters and Excel export. PDF export and printing are planned for a later reporting increment.
 - Stop safely on an uncertain or failed portal step; never assume a submission succeeded without checking the portal state.
 
 ## Important data rules
@@ -99,3 +99,9 @@ A GitHub Actions workflow runs tests and creates a Windows x64 PyInstaller folde
 - [ ] Complete combined report filters and Excel/PDF exports
 - [ ] Build and test on Windows 10 x64 without Administrator access
 - [ ] Verify runtime operation with public internet disconnected
+
+
+## Advanced local reporting
+
+- Combined filters include program code, visitor and visited units, date-range overlap, program type, visit/inspection type, group personnel, commendation personnel, discipline personnel, and derived completion state (complete, incomplete, or error).
+- Filtered results can be exported to a right-to-left Excel workbook. PDF export and printing are not yet implemented.
