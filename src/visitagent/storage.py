@@ -99,6 +99,23 @@ CREATE TABLE IF NOT EXISTS agreements (
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_agreements_program ON agreements(program_id, item_order);
+CREATE TABLE IF NOT EXISTS personnel_actions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    program_id INTEGER NOT NULL REFERENCES programs(id) ON DELETE CASCADE,
+    action_type TEXT NOT NULL CHECK(action_type IN ('commendation', 'discipline')),
+    personnel_code TEXT NOT NULL,
+    article_number INTEGER NOT NULL,
+    issuer TEXT NOT NULL DEFAULT 'فرمانده',
+    reason TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CHECK(
+        (action_type = 'commendation' AND article_number = 113)
+        OR (action_type = 'discipline' AND article_number = 116)
+    )
+);
+CREATE INDEX IF NOT EXISTS idx_personnel_actions_program
+    ON personnel_actions(program_id, action_type, id);
 """
 
 
@@ -382,6 +399,81 @@ class LocalStore:
         with self.connect() as connection:
             cursor = connection.execute(
                 "DELETE FROM agreements WHERE id = ?", (agreement_id,)
+            )
+            return cursor.rowcount > 0
+
+    def add_personnel_action(
+        self, program_id: int, action_type: str, personnel_code: str,
+        reason: str, issuer: str = "فرمانده",
+    ) -> int:
+        code = personnel_code.strip()
+        reason_value = reason.strip()
+        issuer_value = issuer.strip()
+        if action_type not in {"commendation", "discipline"}:
+            raise ValueError("Invalid personnel action type.")
+        if not code:
+            raise ValueError("Personnel code cannot be empty.")
+        if not reason_value:
+            raise ValueError("Reason cannot be empty.")
+        if not issuer_value:
+            raise ValueError("Issuer cannot be empty.")
+        article = 113 if action_type == "commendation" else 116
+        with self.connect() as connection:
+            exists = connection.execute(
+                "SELECT 1 FROM programs WHERE id = ?", (program_id,)
+            ).fetchone()
+            if exists is None:
+                raise ValueError("Program was not found.")
+            cursor = connection.execute(
+                """INSERT INTO personnel_actions
+                   (program_id, action_type, personnel_code, article_number, issuer, reason)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (program_id, action_type, code, article, issuer_value, reason_value),
+            )
+            connection.execute(
+                """INSERT OR IGNORE INTO personnel (program_id, personnel_code, role)
+                   VALUES (?, ?, ?)""",
+                (program_id, code, action_type),
+            )
+            return int(cursor.lastrowid)
+
+    def list_personnel_actions(
+        self, program_id: int, action_type: str
+    ) -> list[sqlite3.Row]:
+        if action_type not in {"commendation", "discipline"}:
+            raise ValueError("Invalid personnel action type.")
+        with self.connect() as connection:
+            return connection.execute(
+                """SELECT id, personnel_code, article_number, issuer, reason
+                   FROM personnel_actions
+                   WHERE program_id = ? AND action_type = ? ORDER BY id""",
+                (program_id, action_type),
+            ).fetchall()
+
+    def update_personnel_action(
+        self, action_id: int, personnel_code: str, reason: str,
+        issuer: str = "فرمانده",
+    ) -> None:
+        code = personnel_code.strip()
+        reason_value = reason.strip()
+        issuer_value = issuer.strip()
+        if not code or not reason_value or not issuer_value:
+            raise ValueError("Personnel code, issuer, and reason are required.")
+        with self.connect() as connection:
+            cursor = connection.execute(
+                """UPDATE personnel_actions
+                   SET personnel_code = ?, reason = ?, issuer = ?,
+                       updated_at = CURRENT_TIMESTAMP
+                   WHERE id = ?""",
+                (code, reason_value, issuer_value, action_id),
+            )
+            if cursor.rowcount == 0:
+                raise ValueError("Personnel action was not found.")
+
+    def delete_personnel_action(self, action_id: int) -> bool:
+        with self.connect() as connection:
+            cursor = connection.execute(
+                "DELETE FROM personnel_actions WHERE id = ?", (action_id,)
             )
             return cursor.rowcount > 0
 
