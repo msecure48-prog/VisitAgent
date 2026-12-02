@@ -784,7 +784,7 @@ class ProgramWorkflowDialog(QDialog):
         if program and program["program_type"] == "بازدید":
             return {".jpg", ".jpeg", ".png", ".tif", ".tiff"}
         return {
-            ".doc", ".docx", ".xls", ".xlsx", ".pdf",
+            ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".pdf",
             ".jpg", ".jpeg", ".png", ".tif", ".tiff",
         }
 
@@ -798,7 +798,7 @@ class ProgramWorkflowDialog(QDialog):
             file_filter = "تصویر گزارش (*.jpg *.jpeg *.png *.tif *.tiff)"
         else:
             file_filter = (
-                "فایل گزارش (*.doc *.docx *.xls *.xlsx *.pdf "
+                "فایل گزارش (*.doc *.docx *.xls *.xlsx *.ppt *.pptx *.pdf "
                 "*.jpg *.jpeg *.png *.tif *.tiff)"
             )
         selected, _ = QFileDialog.getOpenFileName(
