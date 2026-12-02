@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
 
 from visitagent.storage import LocalStore, WORKFLOW_STEPS
 from visitagent.document_reader import extract_agreement_descriptions
+from visitagent.reports import ReportDialog
 
 
 def data_directory() -> Path:
@@ -71,6 +72,9 @@ class MainWindow(QMainWindow):
         self.tabs = QTabWidget()
         self.tabs.addTab(self._build_entry_tab(), "ثبت برنامه")
         self.tabs.addTab(self._build_list_tab(), "برنامه‌های ذخیره‌شده")
+        reports_button = QPushButton("بازکردن گزارش‌گیری پیشرفته")
+        reports_button.clicked.connect(self.open_reports)
+        self.tabs.addTab(self._build_reports_tab(), "گزارش‌گیری")
 
         root = QVBoxLayout()
         root.addWidget(heading)
@@ -92,6 +96,26 @@ class MainWindow(QMainWindow):
             "QTabBar::tab { padding: 10px 22px; }"
         )
         self.refresh_programs()
+
+
+    def _build_reports_tab(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout()
+        description = QLabel(
+            "جست‌وجوی ترکیبی پرونده‌ها بر اساس کد، یگان‌ها، بازه تاریخ، نوع برنامه و شماره پرسنلی؛ "
+            "امکان خروجی Excel از نتایج فیلترشده."
+        )
+        description.setWordWrap(True)
+        open_button = QPushButton("بازکردن پنجره فیلترها و خروجی Excel")
+        open_button.clicked.connect(self.open_reports)
+        layout.addWidget(description)
+        layout.addWidget(open_button, alignment=Qt.AlignmentFlag.AlignRight)
+        layout.addStretch(1)
+        page.setLayout(layout)
+        return page
+
+    def open_reports(self) -> None:
+        ReportDialog(self.store, self).exec()
 
     def _build_entry_tab(self) -> QWidget:
         page = QWidget()
