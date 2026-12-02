@@ -402,6 +402,65 @@ class LocalStore:
             )
             return cursor.rowcount > 0
 
+    def add_source_file(
+        self, program_id: int, original_name: str, stored_path: str,
+        category: str, sha256: str,
+    ) -> int:
+        name = original_name.strip()
+        path_value = stored_path.strip()
+        category_value = category.strip()
+        digest = sha256.strip().lower()
+        if not name or not path_value or not category_value:
+            raise ValueError("Source file name, path, and category are required.")
+        if len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest):
+            raise ValueError("A valid SHA-256 digest is required.")
+        with self.connect() as connection:
+            exists = connection.execute(
+                "SELECT 1 FROM programs WHERE id = ?", (program_id,)
+            ).fetchone()
+            if exists is None:
+                raise ValueError("Program was not found.")
+            existing = connection.execute(
+                """SELECT id FROM source_files
+                   WHERE program_id = ? AND category = ? AND sha256 = ?""",
+                (program_id, category_value, digest),
+            ).fetchone()
+            if existing is not None:
+                return int(existing["id"])
+            cursor = connection.execute(
+                """INSERT INTO source_files
+                   (program_id, original_name, stored_path, category, sha256)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (program_id, name, path_value, category_value, digest),
+            )
+            return int(cursor.lastrowid)
+
+    def list_source_files(
+        self, program_id: int, category: str | None = None
+    ) -> list[sqlite3.Row]:
+        with self.connect() as connection:
+            if category is None:
+                rows = connection.execute(
+                    """SELECT id, original_name, stored_path, category, sha256, added_at
+                       FROM source_files WHERE program_id = ? ORDER BY id""",
+                    (program_id,),
+                ).fetchall()
+            else:
+                rows = connection.execute(
+                    """SELECT id, original_name, stored_path, category, sha256, added_at
+                       FROM source_files WHERE program_id = ? AND category = ?
+                       ORDER BY id""",
+                    (program_id, category),
+                ).fetchall()
+            return rows
+
+    def delete_source_file(self, file_id: int) -> bool:
+        with self.connect() as connection:
+            cursor = connection.execute(
+                "DELETE FROM source_files WHERE id = ?", (file_id,)
+            )
+            return cursor.rowcount > 0
+
     def add_personnel_action(
         self, program_id: int, action_type: str, personnel_code: str,
         reason: str, issuer: str = "فرمانده",
