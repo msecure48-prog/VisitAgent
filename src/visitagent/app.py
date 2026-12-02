@@ -881,7 +881,7 @@ class ProgramWorkflowDialog(QDialog):
             layout.addWidget(warning)
         if result.needs_ocr:
             ocr_note = QLabel(
-                "این فایل یا بخشی از آن به OCR نیاز دارد. موتور OCR فارسی هنوز به برنامه افزوده نشده است."
+                "این فایل یا بخشی از آن به OCR نیاز دارد. اگر موتور Tesseract و مدل فارسی همراه برنامه نباشند، متن اسکن استخراج نمی‌شود."
             )
             ocr_note.setWordWrap(True)
             layout.addWidget(ocr_note)
