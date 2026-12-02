@@ -104,4 +104,4 @@ A GitHub Actions workflow runs tests and creates a Windows x64 PyInstaller folde
 ## Advanced local reporting
 
 - Combined filters include program code, visitor and visited units, date-range overlap, program type, visit/inspection type, group personnel, commendation personnel, discipline personnel, and derived completion state (complete, incomplete, or error).
-- Filtered results can be exported to a right-to-left Excel workbook. PDF export and printing are not yet implemented.
+- Filtered results can be exported to right-to-left Excel and PDF files or sent to the printer. PDF layout uses Qt's text engine; final font/layout validation remains part of Windows deployment testing.
