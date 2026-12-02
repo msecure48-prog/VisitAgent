@@ -89,6 +89,16 @@ CREATE TABLE IF NOT EXISTS review_items (
 );
 CREATE INDEX IF NOT EXISTS idx_review_targets_program ON review_targets(program_id);
 CREATE INDEX IF NOT EXISTS idx_review_items_target ON review_items(target_id, item_order);
+CREATE TABLE IF NOT EXISTS agreements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    program_id INTEGER NOT NULL REFERENCES programs(id) ON DELETE CASCADE,
+    description TEXT NOT NULL,
+    follow_up INTEGER NOT NULL DEFAULT 0 CHECK(follow_up IN (0, 1)),
+    item_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_agreements_program ON agreements(program_id, item_order);
 """
 
 
@@ -293,6 +303,60 @@ class LocalStore:
                    ORDER BY item_order, id""",
                 (target_id,),
             ).fetchall()
+
+    def add_agreement(
+        self, program_id: int, description: str,
+        follow_up: bool = False, item_order: int = 0,
+    ) -> int:
+        text_value = description.strip()
+        if not text_value:
+            raise ValueError("Agreement description cannot be empty.")
+        if item_order < 0:
+            raise ValueError("item_order cannot be negative.")
+        with self.connect() as connection:
+            exists = connection.execute(
+                "SELECT 1 FROM programs WHERE id = ?", (program_id,)
+            ).fetchone()
+            if exists is None:
+                raise ValueError("Program was not found.")
+            cursor = connection.execute(
+                """INSERT INTO agreements
+                   (program_id, description, follow_up, item_order)
+                   VALUES (?, ?, ?, ?)""",
+                (program_id, text_value, int(bool(follow_up)), item_order),
+            )
+            return int(cursor.lastrowid)
+
+    def list_agreements(self, program_id: int) -> list[sqlite3.Row]:
+        with self.connect() as connection:
+            return connection.execute(
+                """SELECT id, description, follow_up, item_order
+                   FROM agreements WHERE program_id = ?
+                   ORDER BY item_order, id""",
+                (program_id,),
+            ).fetchall()
+
+    def update_agreement(
+        self, agreement_id: int, description: str, follow_up: bool
+    ) -> None:
+        text_value = description.strip()
+        if not text_value:
+            raise ValueError("Agreement description cannot be empty.")
+        with self.connect() as connection:
+            cursor = connection.execute(
+                """UPDATE agreements SET description = ?, follow_up = ?,
+                   updated_at = CURRENT_TIMESTAMP WHERE id = ?""",
+                (text_value, int(bool(follow_up)), agreement_id),
+            )
+            if cursor.rowcount == 0:
+                raise ValueError("Agreement was not found.")
+
+    def delete_agreement(self, agreement_id: int) -> bool:
+        with self.connect() as connection:
+            cursor = connection.execute(
+                "DELETE FROM agreements WHERE id = ?", (agreement_id,)
+            )
+            return cursor.rowcount > 0
 
     def add_personnel(self, program_id: int, personnel_code: str, role: str = "group") -> bool:
         """Add a personnel code once per program and role; return whether it was new."""
