@@ -168,7 +168,7 @@ class LocalStore:
         values = filters or {}
         date_from = values.get("date_from", "").strip()
         date_to = values.get("date_to", "").strip()
-        date_pattern = __import__("re").compile(r"^\\d{4}/\\d{2}/\\d{2}$")
+        date_pattern = __import__("re").compile(r"^\d{4}/\d{2}/\d{2}$")
         for label, date_value in (("date_from", date_from), ("date_to", date_to)):
             if date_value and not date_pattern.fullmatch(date_value):
                 raise ValueError(f"{label} must use YYYY/MM/DD format.")
