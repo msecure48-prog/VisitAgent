@@ -2,10 +2,27 @@
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
-from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QFormLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QMessageBox,
+    QPushButton,
+    QTabWidget,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
 
 from visitagent.storage import LocalStore
 
@@ -27,30 +44,183 @@ def data_directory() -> Path:
 
 
 class MainWindow(QMainWindow):
+    """First usable local version: create and review program records."""
+
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle("VisitAgent | عامل ثبت بازدید و بازرسی")
-        self.resize(1100, 720)
+        self.resize(1120, 760)
         self.store = LocalStore(data_directory() / "visitagent.sqlite3")
 
-        title = QLabel("عامل ثبت برنامه‌های بازدید و بازرسی")
-        title.setObjectName("appTitle")
-        subtitle = QLabel(
-            "نسخه اولیه زیرساخت — هنوز به سامانه اداره متصل نشده است."
+        heading = QLabel("عامل ثبت برنامه‌های بازدید و بازرسی")
+        heading.setObjectName("appTitle")
+        self.connection_note = QLabel(
+            "حالت محلی — هنوز به سامانه اداره متصل نشده است. اطلاعات فعلاً فقط روی همین رایانه ذخیره می‌شود."
         )
-        subtitle.setWordWrap(True)
-        layout = QVBoxLayout()
-        layout.addWidget(title)
-        layout.addWidget(subtitle)
-        layout.addStretch(1)
+        self.connection_note.setWordWrap(True)
+
+        self.tabs = QTabWidget()
+        self.tabs.addTab(self._build_entry_tab(), "ثبت برنامه")
+        self.tabs.addTab(self._build_list_tab(), "برنامه‌های ذخیره‌شده")
+
+        root = QVBoxLayout()
+        root.addWidget(heading)
+        root.addWidget(self.connection_note)
+        root.addWidget(self.tabs)
         central = QWidget()
-        central.setLayout(layout)
+        central.setLayout(root)
         self.setCentralWidget(central)
+        self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self.setStyleSheet(
-            "QMainWindow { background: #f5f7fb; }"
-            "QLabel { color: #172033; font-size: 15px; padding: 8px; }"
-            "QLabel#appTitle { font-size: 24px; font-weight: 700; }"
+            "QMainWindow, QWidget { background: #f5f7fb; color: #172033; }"
+            "QLabel { font-size: 14px; padding: 5px; }"
+            "QLabel#appTitle { font-size: 24px; font-weight: 700; padding: 10px 5px; }"
+            "QLineEdit, QComboBox, QTableWidget { background: white; border: 1px solid #cbd5e1;"
+            " border-radius: 6px; padding: 7px; font-size: 14px; }"
+            "QPushButton { background: #1769aa; color: white; border: 0; border-radius: 6px;"
+            " padding: 9px 18px; font-weight: 600; }"
+            "QPushButton:hover { background: #12558b; }"
+            "QTabBar::tab { padding: 10px 22px; }"
         )
+        self.refresh_programs()
+
+    def _build_entry_tab(self) -> QWidget:
+        page = QWidget()
+        form = QFormLayout()
+        form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
+        form.setFormAlignment(Qt.AlignmentFlag.AlignTop)
+
+        self.code_input = QLineEdit()
+        self.code_input.setPlaceholderText("کد برنامه را وارد کنید")
+        self.visitor_input = QLineEdit()
+        self.visitor_input.setPlaceholderText("نام یگان بازدیدکننده")
+        self.visited_input = QLineEdit()
+        self.visited_input.setPlaceholderText("نام یگان بازدیدشونده")
+        self.start_date_input = QLineEdit()
+        self.start_date_input.setPlaceholderText("مثال: 1405/09/12")
+        self.end_date_input = QLineEdit()
+        self.end_date_input.setPlaceholderText("مثال: 1405/09/13")
+
+        self.program_type_input = QComboBox()
+        self.program_type_input.addItems(["بازدید", "بازرسی"])
+        self.inspection_type_input = QComboBox()
+        self.inspection_type_input.setEditable(True)
+        self.inspection_type_input.addItem("")
+        self.inspection_type_input.setCurrentText("")
+        self.inspection_type_input.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+
+        form.addRow("کد برنامه:", self.code_input)
+        form.addRow("یگان بازدیدکننده:", self.visitor_input)
+        form.addRow("یگان بازدیدشونده:", self.visited_input)
+        form.addRow("تاریخ شروع شمسی:", self.start_date_input)
+        form.addRow("تاریخ پایان شمسی:", self.end_date_input)
+        form.addRow("نوع برنامه:", self.program_type_input)
+        form.addRow("نوع بازدید / بازرسی:", self.inspection_type_input)
+
+        hint = QLabel(
+            "تاریخ‌ها را به شکل سال/ماه/روز وارد کنید. فهرست گزینه‌های رسمی سامانه در مرحله اتصال "
+            "به سامانه تکمیل می‌شود؛ فعلاً نوع بازدید/بازرسی را می‌توانید دستی بنویسید."
+        )
+        hint.setWordWrap(True)
+        save_button = QPushButton("ذخیره برنامه")
+        save_button.clicked.connect(self.save_program)
+
+        layout = QVBoxLayout()
+        layout.addLayout(form)
+        layout.addWidget(hint)
+        layout.addWidget(save_button, alignment=Qt.AlignmentFlag.AlignLeft)
+        layout.addStretch(1)
+        page.setLayout(layout)
+        return page
+
+    def _build_list_tab(self) -> QWidget:
+        page = QWidget()
+        self.program_table = QTableWidget(0, 7)
+        self.program_table.setHorizontalHeaderLabels(
+            ["کد برنامه", "یگان بازدیدکننده", "یگان بازدیدشونده", "تاریخ شروع",
+             "تاریخ پایان", "نوع برنامه", "وضعیت"]
+        )
+        self.program_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.program_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.program_table.setAlternatingRowColors(True)
+        self.program_table.horizontalHeader().setStretchLastSection(True)
+        refresh_button = QPushButton("بروزرسانی فهرست")
+        refresh_button.clicked.connect(self.refresh_programs)
+        layout = QVBoxLayout()
+        layout.addWidget(self.program_table)
+        layout.addWidget(refresh_button, alignment=Qt.AlignmentFlag.AlignLeft)
+        page.setLayout(layout)
+        return page
+
+    def save_program(self) -> None:
+        code = self.code_input.text().strip()
+        visitor = self.visitor_input.text().strip()
+        visited = self.visited_input.text().strip()
+        start_date = self.start_date_input.text().strip()
+        end_date = self.end_date_input.text().strip()
+        program_type = self.program_type_input.currentText().strip()
+        inspection_type = self.inspection_type_input.currentText().strip()
+
+        required = {
+            "کد برنامه": code,
+            "یگان بازدیدکننده": visitor,
+            "یگان بازدیدشونده": visited,
+            "تاریخ شروع": start_date,
+            "تاریخ پایان": end_date,
+            "نوع بازدید / بازرسی": inspection_type,
+        }
+        missing = [label for label, value in required.items() if not value]
+        if missing:
+            QMessageBox.warning(self, "اطلاعات ناقص", "این موارد را تکمیل کنید:\n" + "\n".join(missing))
+            return
+
+        date_pattern = re.compile(r"^\d{4}/\d{2}/\d{2}$")
+        if not date_pattern.fullmatch(start_date) or not date_pattern.fullmatch(end_date):
+            QMessageBox.warning(
+                self, "قالب تاریخ نامعتبر",
+                "تاریخ‌ها باید به شکل سال/ماه/روز باشند؛ مانند 1405/09/12."
+            )
+            return
+        if end_date < start_date:
+            QMessageBox.warning(self, "بازه تاریخ نامعتبر", "تاریخ پایان نمی‌تواند قبل از تاریخ شروع باشد.")
+            return
+
+        try:
+            self.store.create_program(
+                code,
+                visitor_unit=visitor,
+                visited_unit=visited,
+                start_date=start_date,
+                end_date=end_date,
+                program_type=program_type,
+                inspection_type=inspection_type,
+            )
+        except Exception as exc:
+            QMessageBox.critical(self, "خطا در ذخیره", f"ذخیره برنامه انجام نشد.\n{exc}")
+            return
+
+        self.refresh_programs()
+        self.tabs.setCurrentIndex(1)
+        QMessageBox.information(self, "ذخیره شد", "برنامه در پایگاه داده محلی ذخیره شد.")
+        for field in (
+            self.code_input, self.visitor_input, self.visited_input,
+            self.start_date_input, self.end_date_input,
+        ):
+            field.clear()
+        self.inspection_type_input.setCurrentText("")
+
+    def refresh_programs(self) -> None:
+        rows = self.store.list_programs()
+        self.program_table.setRowCount(len(rows))
+        for row_index, row in enumerate(rows):
+            values = (
+                row["program_code"], row["visitor_unit"], row["visited_unit"],
+                row["start_date"], row["end_date"], row["program_type"], row["status"],
+            )
+            for column, value in enumerate(values):
+                item = QTableWidgetItem(str(value or ""))
+                item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.program_table.setItem(row_index, column, item)
 
 
 def main() -> int:
