@@ -428,3 +428,14 @@ def test_excel_report_export_creates_rtl_workbook(tmp_path):
     assert sheet.cell(1, 1).value == "کد برنامه"
     assert sheet.cell(2, 1).value == "TEST-001"
 
+
+def test_report_html_is_rtl_and_contains_filtered_program_values(tmp_path):
+    from visitagent.reports import build_report_html
+
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    make_program(store)
+    rows = store.search_program_reports()
+    html = build_report_html(rows)
+    assert "direction:rtl" in html
+    assert "گزارش برنامه‌های بازدید و بازرسی" in html
+    assert "TEST-001" in html
