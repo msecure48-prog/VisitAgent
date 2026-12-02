@@ -211,3 +211,42 @@ def test_review_item_validates_score_and_quality(tmp_path):
             pass
         else:
             raise AssertionError("Invalid review score or quality must be rejected.")
+
+
+def test_agreements_default_to_no_follow_up_and_can_be_edited(tmp_path):
+    database = tmp_path / "visitagent.sqlite3"
+    store = LocalStore(database)
+    program_id = make_program(store)
+    agreement_id = store.add_agreement(program_id, "شرح توافق اول")
+    first = store.list_agreements(program_id)
+    assert len(first) == 1
+    assert first[0]["description"] == "شرح توافق اول"
+    assert first[0]["follow_up"] == 0
+
+    store.update_agreement(agreement_id, "شرح اصلاح‌شده", True)
+    updated = store.list_agreements(program_id)
+    assert updated[0]["description"] == "شرح اصلاح‌شده"
+    assert updated[0]["follow_up"] == 1
+
+    reopened = LocalStore(database)
+    assert reopened.list_agreements(program_id)[0]["follow_up"] == 1
+
+
+def test_agreement_description_is_required_and_delete_works(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    program_id = make_program(store)
+    for operation in (
+        lambda: store.add_agreement(program_id, "   "),
+        lambda: store.update_agreement(999, "متن", False),
+    ):
+        try:
+            operation()
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid agreement operation must fail.")
+
+    agreement_id = store.add_agreement(program_id, "توافق قابل حذف")
+    assert store.delete_agreement(agreement_id) is True
+    assert store.delete_agreement(agreement_id) is False
+    assert store.list_agreements(program_id) == []
