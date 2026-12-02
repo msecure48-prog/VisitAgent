@@ -2,7 +2,7 @@
 
 VisitAgent is an offline-first Windows desktop application intended to help prepare, organize, enter, and report visit/inspection program data in an internal intranet system.
 
-> **Development status:** foundation only. The desktop shell and local SQLite persistence are being established. The intranet workflow has not yet been connected or tested because the target system's actual pages, controls, and validation rules have not been inspected.
+> **Development status:** local desktop prototype. Program creation/listing, per-program workflow checkpoints, the organization section, and group personnel management are implemented against local SQLite. The intranet workflow has not yet been connected or tested because the target system's actual pages, controls, and validation rules have not been inspected. A successful Windows build has not yet been verified.
 
 ## Target environment
 
@@ -29,7 +29,9 @@ VisitAgent is an offline-first Windows desktop application intended to help prep
 - For an inspection checklist, the source table is expected to contain: row number, checklist text, score, execution quality, own-unit share, superior-unit share, and notes.
 - For agreements, extract and submit only the agreement description. The source columns for executing unit and deadline are intentionally ignored in the portal entry workflow.
 - For visit-type programs, there is no inspection checklist entry; that section is skipped.
-- Ground travel is the default in the organization section.
+- Ground travel is the default in the organization section; supervision duration defaults to one day and distance is optional.
+- A visit-type program automatically marks the review step as skipped in the local workflow.
+- Workflow step states and organization details are stored per program in SQLite. Group personnel codes can be added, edited, and removed locally.
 - Agreement follow-up defaults to "does not need follow-up", but must remain editable.
 
 ## Development
@@ -63,6 +65,15 @@ A GitHub Actions workflow runs tests and creates a Windows x64 PyInstaller folde
 - Local program records and source documents must stay outside the Git repository.
 - Do not store portal passwords in source code or logs.
 - The application must not bypass CAPTCHA or portal authorization controls.
+
+## Current local prototype
+
+- The application stores its database under `D:\VisitAgent\Data\visitagent.sqlite3` when that location is writable.
+- If the D: location is unavailable, it falls back to `%USERPROFILE%\AppData\Local\VisitAgent\Data`.
+- Each program receives seven local workflow checkpoints: organization, group, review, agreements, commendations, discipline, and report.
+- The organization section stores travel mode, supervision duration, and optional distance.
+- Group personnel codes are stored per program and role, with duplicate prevention and edit/delete operations.
+- These local controls do not submit data to the intranet portal.
 
 ## Architecture (planned)
 
