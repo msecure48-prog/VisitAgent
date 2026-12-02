@@ -20,7 +20,7 @@ VisitAgent is an offline-first Windows desktop application intended to help prep
 - Enter program code, visitor/visited units, dates, program type, visit/inspection type, and personnel codes.
 - Read Word (`.docx`) files only in the review/review-target and agreements sections. Extracted data is shown for operator confirmation before local registration. The report section does not read or extract file contents.
 - Handle inspection checklist rows in batches of five, verifying each save.
-- Report attachments are selected on the first program-entry screen and assigned to that program. Images, Word, Excel, PowerPoint, PDF, and text files are stored unchanged; no report content is parsed. The file is prepared for the later portal upload step, which is not implemented yet.
+- Report attachments are selected on the first program-entry screen and assigned to that program. Common image formats (JPG, PNG, BMP, TIFF, WebP, GIF), Word, Excel, PowerPoint, PDF, text, CSV, RTF, and OpenDocument files (ODT/ODS/ODP) are stored unchanged; no report content is parsed. The file is prepared for the later portal upload step, which is not implemented yet.
 - Generate searchable reports with combined filters and Excel export. PDF export and printing are planned for a later reporting increment.
 - Stop safely on an uncertain or failed portal step; never assume a submission succeeded without checking the portal state.
 
@@ -75,7 +75,7 @@ A GitHub Actions workflow runs tests and creates a Windows x64 PyInstaller folde
 - Commendation and discipline records are stored independently from the group roster, with their article number, personnel code, issuer/approver, and reason.
 - Group personnel codes are stored per program and role, with duplicate prevention and edit/delete operations.
 - Commendation and discipline records can be added, edited, and deleted locally. Commendations use article 113 and discipline uses article 116; issuer/approver defaults to «فرمانده» and the reason is required.
-- Report files are selected on the first program-entry screen, copied unchanged into a per-program folder under the local Data directory, and indexed in SQLite with a SHA-256 digest. Images, Word, Excel, PowerPoint, PDF, and text files are accepted regardless of program type. The report file is never parsed; local storage does not mean it was uploaded to the intranet portal.
+- Report files are selected on the first program-entry screen, copied unchanged into a per-program folder under the local Data directory, and indexed in SQLite with a SHA-256 digest. Common image formats, Word, Excel, PowerPoint, PDF, text, CSV, RTF, and OpenDocument files are accepted regardless of program type. The report file is never parsed; local storage does not mean it was uploaded to the intranet portal.
 - Agreements can be added, edited, and deleted locally. Follow-up defaults to "no" and can be changed per agreement.
 - The agreement UI accepts manual descriptions and can import DOCX tables after showing a confirmation preview. It reads only the explicitly labeled «شرح توافق» column; executing-unit and deadline columns are ignored. Imported items default to no follow-up.
 - Inspection programs can store a review target and checklist rows locally. Score is validated from 0 to 100 and execution quality from 0 to 4; own/superior rank values are preserved as text because their exact portal rules have not yet been confirmed.
@@ -130,6 +130,6 @@ A GitHub Actions workflow runs tests and creates a Windows x64 PyInstaller folde
 - Only two workflow areas read Word documents: review/checklist and agreements. The extracted fields must be presented for operator review before local saving or portal entry.
 - Agreement import reads only the explicitly labeled «شرح توافق» column. Executing-unit and deadline columns are ignored.
 - Review documents are restricted to Word (`.docx`). Until the actual template is available, the app offers a read-only preview of paragraphs and table cells; it does not guess score/description mappings or save extracted review values.
-- Report files are selected on the first program-entry screen and assigned to that program. Supported attachments include common image, Word, Excel, PowerPoint, PDF, and text formats.
+- Report files are selected on the first program-entry screen and assigned to that program. Supported attachments include JPG/PNG/BMP/TIFF/WebP/GIF, Word, Excel, PowerPoint, PDF, TXT, CSV, RTF, and ODT/ODS/ODP formats.
 - Report files are copied unchanged into the program's local folder and indexed by SHA-256. Their contents are not read, extracted, OCR-processed, or modified.
 - Local report storage only prepares the file for the report step. Actual intranet upload remains unimplemented until portal pages and selectors are inspected and tested.
