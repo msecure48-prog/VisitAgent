@@ -577,3 +577,34 @@ def test_visit_review_can_be_skipped_without_review_data(tmp_path):
     store.update_step(program_id, "review", "skipped", "برای بازدید لازم نیست")
     steps = {row["step_key"]: row for row in store.list_steps(program_id)}
     assert steps["review"]["status"] == "skipped"
+
+
+def test_organization_step_cannot_be_completed_without_saved_details(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    program_id = make_program(store)
+    try:
+        store.update_step(program_id, "organization", "completed")
+    except ValueError as exc:
+        assert "saved organization details" in str(exc)
+    else:
+        raise AssertionError("Organization cannot complete without saved details.")
+
+    store.save_organization(program_id, "زمینی", 1, None)
+    store.update_step(program_id, "organization", "completed")
+    steps = {row["step_key"]: row for row in store.list_steps(program_id)}
+    assert steps["organization"]["status"] == "completed"
+
+
+def test_visit_review_cannot_be_marked_completed(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    program_id = store.create_program(
+        "VISIT-REVIEW-COMPLETE", visitor_unit="الف", visited_unit="ب",
+        start_date="1405/09/12", end_date="1405/09/13",
+        program_type="بازدید", inspection_type="بازدید عادی",
+    )
+    try:
+        store.update_step(program_id, "review", "completed")
+    except ValueError as exc:
+        assert "not applicable to visit programs" in str(exc)
+    else:
+        raise AssertionError("Review must remain inapplicable to visit programs.")
