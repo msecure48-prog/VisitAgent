@@ -32,7 +32,7 @@ VisitAgent is an offline-first Windows desktop application intended to help prep
 - Ground travel is the default in the organization section; supervision duration defaults to one day and distance is optional.
 - A visit-type program automatically marks the review step as skipped in the local workflow.
 - Workflow step states and organization details are stored per program in SQLite. Group personnel codes can be added, edited, and removed locally.
-- Agreement follow-up defaults to "does not need follow-up", but must remain editable.
+- Agreement follow-up defaults to "does not need follow-up", but remains editable.
 
 ## Development
 
@@ -74,7 +74,7 @@ A GitHub Actions workflow runs tests and creates a Windows x64 PyInstaller folde
 - The organization section stores travel mode, supervision duration, and optional distance.
 - Group personnel codes are stored per program and role, with duplicate prevention and edit/delete operations.
 - Agreements can be added, edited, and deleted locally. Follow-up defaults to "no" and can be changed per agreement.
-- The current agreement UI accepts the description manually. DOCX table extraction and source-file review are not implemented yet; when added, only the agreement-description column will be imported, never the executing-unit or deadline columns.
+- The agreement UI accepts manual descriptions and can import DOCX tables after showing a confirmation preview. It reads only the explicitly labeled «شرح توافق» column; executing-unit and deadline columns are ignored. Imported items default to no follow-up.
 - Inspection programs can store a review target and checklist rows locally. Score is validated from 0 to 100 and execution quality from 0 to 4; own/superior rank values are preserved as text because their exact portal rules have not yet been confirmed.
 - Review date is constrained to the program end date. Visit programs cannot create review targets and their review section is hidden.
 - These local controls do not submit data to the intranet portal.
