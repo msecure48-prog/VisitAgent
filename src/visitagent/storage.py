@@ -389,6 +389,11 @@ class LocalStore:
             raise ValueError(f"Unknown workflow step: {step_key}")
         if status not in STEP_STATUSES:
             raise ValueError(f"Invalid step status: {status}")
+        if step_key == "report" and status == "completed":
+            raise ValueError(
+                "The report step cannot be marked completed until the original file "
+                "is uploaded to the intranet portal and successful registration is verified."
+            )
         if not self.get_step_preferences(program_id).get(step_key, True):
             raise ValueError("This workflow section is disabled for this program.")
         with self.connect() as connection:
