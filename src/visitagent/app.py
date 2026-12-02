@@ -140,6 +140,21 @@ class MainWindow(QMainWindow):
         self.inspection_type_input.setCurrentText("")
         self.inspection_type_input.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
 
+        self.step_selection_box = QGroupBox("انتخاب بخش‌هایی که ایجنت باید ثبت کند")
+        selection_layout = QVBoxLayout()
+        self.step_selection_checks: dict[str, QCheckBox] = {}
+        for key, title in WORKFLOW_STEPS:
+            check = QCheckBox(title)
+            check.setChecked(key not in {"commendations", "discipline"})
+            self.step_selection_checks[key] = check
+            selection_layout.addWidget(check)
+        selection_hint = QLabel(
+            "بخش‌های بدون تیک توسط ایجنت رد می‌شوند. انتخاب‌ها برای همین برنامه ذخیره خواهند شد."
+        )
+        selection_hint.setWordWrap(True)
+        selection_layout.addWidget(selection_hint)
+        self.step_selection_box.setLayout(selection_layout)
+
         form.addRow("کد برنامه:", self.code_input)
         form.addRow("یگان بازدیدکننده:", self.visitor_input)
         form.addRow("یگان بازدیدشونده:", self.visited_input)
@@ -158,6 +173,7 @@ class MainWindow(QMainWindow):
 
         layout = QVBoxLayout()
         layout.addLayout(form)
+        layout.addWidget(self.step_selection_box)
         layout.addWidget(hint)
         layout.addWidget(save_button, alignment=Qt.AlignmentFlag.AlignLeft)
         layout.addStretch(1)
@@ -232,6 +248,7 @@ class MainWindow(QMainWindow):
                 end_date=end_date,
                 program_type=program_type,
                 inspection_type=inspection_type,
+                step_preferences={key: check.isChecked() for key, check in self.step_selection_checks.items()},
             )
         except Exception as exc:
             QMessageBox.critical(self, "خطا در ذخیره", f"ذخیره برنامه انجام نشد.\n{exc}")
@@ -292,6 +309,7 @@ class ProgramWorkflowDialog(QDialog):
         self.program_id = program_id
         self.setWindowTitle("پرونده برنامه و مراحل اجرا")
         self.resize(820, 620)
+        self.step_preferences = self.store.get_step_preferences(self.program_id)
         self.step_table = QTableWidget(0, 3)
         self.step_table.setHorizontalHeaderLabels(["مرحله", "وضعیت", "شرح / نتیجه"])
         self.step_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -308,6 +326,7 @@ class ProgramWorkflowDialog(QDialog):
         save_step = QPushButton("ذخیره وضعیت مرحله انتخاب‌شده")
         save_step.clicked.connect(self.save_step)
         organization_box = QGroupBox("۱. سازماندهی")
+        self.organization_box = organization_box
         organization_form = QFormLayout()
         self.travel_mode_input = QComboBox()
         self.travel_mode_input.addItems(["زمینی", "هوایی"])
@@ -326,6 +345,7 @@ class ProgramWorkflowDialog(QDialog):
         organization_form.addRow("مسافت (کیلومتر، اختیاری):", self.distance_input)
         organization_box.setLayout(organization_form)
         save_organization = QPushButton("ذخیره اطلاعات سازماندهی")
+        save_organization.setObjectName("saveOrganizationButton")
         save_organization.clicked.connect(self.save_organization)
 
         self.review_box = QGroupBox("۳. بازبینی (فقط برای برنامه بازرسی)")
@@ -445,6 +465,8 @@ class ProgramWorkflowDialog(QDialog):
         report_layout.addLayout(report_actions)
         self.report_box.setLayout(report_layout)
 
+        self.personnel_box = QGroupBox("۲. گروه")
+        personnel_layout = QVBoxLayout()
         self.personnel_table = QTableWidget(0, 1)
         self.personnel_table.setHorizontalHeaderLabels(["شماره پرسنلی اعضای گروه"])
         self.personnel_table.horizontalHeader().setStretchLastSection(True)
@@ -459,6 +481,9 @@ class ProgramWorkflowDialog(QDialog):
         personnel_actions.addWidget(edit_person)
         personnel_actions.addWidget(delete_person)
         personnel_actions.addStretch(1)
+        personnel_layout.addWidget(self.personnel_table)
+        personnel_layout.addLayout(personnel_actions)
+        self.personnel_box.setLayout(personnel_layout)
         layout = QVBoxLayout()
         layout.addWidget(QLabel("هفت مرحله پرونده — وضعیت‌ها به‌صورت محلی ذخیره می‌شوند."))
         layout.addWidget(self.step_table)
@@ -474,9 +499,7 @@ class ProgramWorkflowDialog(QDialog):
         form.addRow("شرح / نتیجه:", self.detail_input)
         layout.addLayout(form)
         layout.addWidget(save_step, alignment=Qt.AlignmentFlag.AlignLeft)
-        layout.addWidget(QLabel("اعضای گروه"))
-        layout.addWidget(self.personnel_table)
-        layout.addLayout(personnel_actions)
+        layout.addWidget(self.personnel_box)
         self.setLayout(layout)
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         saved_organization = self.store.get_organization(self.program_id)
@@ -484,7 +507,29 @@ class ProgramWorkflowDialog(QDialog):
             self.travel_mode_input.setCurrentText(saved_organization["travel_mode"])
             self.supervision_days_input.setValue(saved_organization["supervision_days"])
             self.distance_input.setValue(saved_organization["distance_km"] or 0)
+        self._apply_step_preferences()
         self.refresh()
+
+    def _apply_step_preferences(self) -> None:
+        """Hide disabled section editors and keep them out of the workflow."""
+        boxes = {
+            "organization": self.organization_box,
+            "group": self.personnel_box,
+            "review": self.review_box,
+            "agreements": self.agreements_box,
+            "commendations": self.commendations_box,
+            "discipline": self.discipline_box,
+            "report": self.report_box,
+        }
+        for key, widget in boxes.items():
+            enabled = self.step_preferences.get(key, True)
+            if key == "review":
+                program = self.store.get_program(self.program_id)
+                enabled = enabled and bool(program) and program["program_type"] != "بازدید"
+            widget.setVisible(enabled)
+        # Organization's save button is adjacent to its editor; hide it too.
+        for button in self.findChildren(QPushButton, "saveOrganizationButton"):
+            button.setVisible(self.step_preferences.get("organization", True))
 
     def _build_personnel_action_box(
         self, title: str, action_type: str, article_number: int
@@ -943,9 +988,13 @@ class ProgramWorkflowDialog(QDialog):
         key_item = self.step_table.item(row, 0)
         if key_item is None:
             return
+        step_key = key_item.data(Qt.ItemDataRole.UserRole)
+        if not self.step_preferences.get(step_key, True):
+            QMessageBox.information(self, "مرحله غیرفعال", "این بخش در صفحه اول برای این برنامه غیرفعال شده است و ایجنت آن را ثبت نمی‌کند.")
+            return
         try:
             self.store.update_step(
-                self.program_id, key_item.data(Qt.ItemDataRole.UserRole),
+                self.program_id, step_key,
                 self.status_input.currentData(), self.detail_input.text().strip(),
             )
         except (ValueError, OSError) as exc:
