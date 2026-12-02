@@ -68,6 +68,27 @@ CREATE TABLE IF NOT EXISTS organization_details (
     distance_km REAL,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS review_targets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    program_id INTEGER NOT NULL REFERENCES programs(id) ON DELETE CASCADE,
+    target_code TEXT NOT NULL,
+    review_date TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS review_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    target_id INTEGER NOT NULL REFERENCES review_targets(id) ON DELETE CASCADE,
+    item_text TEXT NOT NULL,
+    score REAL NOT NULL CHECK(score >= 0 AND score <= 100),
+    execution_quality REAL NOT NULL CHECK(execution_quality >= 0 AND execution_quality <= 4),
+    own_rank TEXT NOT NULL DEFAULT '',
+    superior_rank TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    item_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_review_targets_program ON review_targets(program_id);
+CREATE INDEX IF NOT EXISTS idx_review_items_target ON review_items(target_id, item_order);
 """
 
 
@@ -197,6 +218,81 @@ class LocalStore:
                 "SELECT * FROM organization_details WHERE program_id = ?",
                 (program_id,),
             ).fetchone()
+
+    def add_review_target(
+        self, program_id: int, target_code: str, review_date: str
+    ) -> int:
+        code = target_code.strip()
+        date_value = review_date.strip()
+        if not code:
+            raise ValueError("target_code cannot be empty")
+        if not date_value:
+            raise ValueError("review_date cannot be empty")
+        with self.connect() as connection:
+            program = connection.execute(
+                "SELECT program_type, end_date FROM programs WHERE id = ?",
+                (program_id,),
+            ).fetchone()
+            if program is None:
+                raise ValueError("Program was not found.")
+            if program["program_type"] == "بازدید":
+                raise ValueError("Visit programs do not have a review target.")
+            if date_value != program["end_date"]:
+                raise ValueError("Review date must match the program end date.")
+            cursor = connection.execute(
+                """INSERT INTO review_targets (program_id, target_code, review_date)
+                   VALUES (?, ?, ?)""",
+                (program_id, code, date_value),
+            )
+            return int(cursor.lastrowid)
+
+    def list_review_targets(self, program_id: int) -> list[sqlite3.Row]:
+        with self.connect() as connection:
+            return connection.execute(
+                """SELECT id, target_code, review_date FROM review_targets
+                   WHERE program_id = ? ORDER BY id""",
+                (program_id,),
+            ).fetchall()
+
+    def add_review_item(
+        self, target_id: int, item_text: str, score: float,
+        execution_quality: float, own_rank: str = "",
+        superior_rank: str = "", notes: str = "", item_order: int = 0,
+    ) -> int:
+        text_value = item_text.strip()
+        if not text_value:
+            raise ValueError("Review item text cannot be empty.")
+        if not 0 <= score <= 100:
+            raise ValueError("score must be between 0 and 100.")
+        if not 0 <= execution_quality <= 4:
+            raise ValueError("execution_quality must be between 0 and 4.")
+        if item_order < 0:
+            raise ValueError("item_order cannot be negative.")
+        with self.connect() as connection:
+            exists = connection.execute(
+                "SELECT 1 FROM review_targets WHERE id = ?", (target_id,)
+            ).fetchone()
+            if exists is None:
+                raise ValueError("Review target was not found.")
+            cursor = connection.execute(
+                """INSERT INTO review_items
+                   (target_id, item_text, score, execution_quality, own_rank,
+                    superior_rank, notes, item_order)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (target_id, text_value, score, execution_quality,
+                 own_rank.strip(), superior_rank.strip(), notes.strip(), item_order),
+            )
+            return int(cursor.lastrowid)
+
+    def list_review_items(self, target_id: int) -> list[sqlite3.Row]:
+        with self.connect() as connection:
+            return connection.execute(
+                """SELECT id, item_text, score, execution_quality, own_rank,
+                          superior_rank, notes, item_order
+                   FROM review_items WHERE target_id = ?
+                   ORDER BY item_order, id""",
+                (target_id,),
+            ).fetchall()
 
     def add_personnel(self, program_id: int, personnel_code: str, role: str = "group") -> bool:
         """Add a personnel code once per program and role; return whether it was new."""
