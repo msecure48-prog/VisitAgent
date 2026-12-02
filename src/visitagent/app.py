@@ -263,6 +263,8 @@ class MainWindow(QMainWindow):
         ):
             field.clear()
         self.inspection_type_input.setCurrentText("")
+        for key, check in self.step_selection_checks.items():
+            check.setChecked(key not in {"commendations", "discipline"})
 
     def open_selected_program(self) -> None:
         row = self.program_table.currentRow()
