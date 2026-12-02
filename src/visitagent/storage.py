@@ -567,6 +567,38 @@ class LocalStore:
                 (target_id,),
             ).fetchall()
 
+    def update_review_item(
+        self, item_id: int, item_text: str, score: float,
+        execution_quality: float, own_rank: str = "",
+        superior_rank: str = "", notes: str = "",
+    ) -> None:
+        text_value = item_text.strip()
+        if not text_value:
+            raise ValueError("Review item text cannot be empty.")
+        if not 0 <= score <= 100:
+            raise ValueError("score must be between 0 and 100.")
+        if not 0 <= execution_quality <= 4:
+            raise ValueError("execution_quality must be between 0 and 4.")
+        with self.connect() as connection:
+            cursor = connection.execute(
+                """UPDATE review_items
+                   SET item_text = ?, score = ?, execution_quality = ?,
+                       own_rank = ?, superior_rank = ?, notes = ?
+                   WHERE id = ?""",
+                (text_value, score, execution_quality, own_rank.strip(),
+                 superior_rank.strip(), notes.strip(), item_id),
+            )
+            if cursor.rowcount == 0:
+                raise ValueError("Review item was not found.")
+
+    def delete_review_item(self, item_id: int) -> None:
+        with self.connect() as connection:
+            cursor = connection.execute(
+                "DELETE FROM review_items WHERE id = ?", (item_id,)
+            )
+            if cursor.rowcount == 0:
+                raise ValueError("Review item was not found.")
+
     def add_agreement(
         self, program_id: int, description: str,
         follow_up: bool = False, item_order: int = 0,
