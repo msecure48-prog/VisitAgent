@@ -490,9 +490,21 @@ class ProgramWorkflowDialog(QDialog):
         item_form.addRow("رده مافوق:", self.review_superior_rank)
         item_form.addRow("توضیحات:", self.review_notes)
         review_layout.addLayout(item_form)
+        review_actions = QHBoxLayout()
         add_review_item = QPushButton("ثبت بند بازبینه")
+        add_review_item.setObjectName("primaryActionButton")
         add_review_item.clicked.connect(self.add_review_item)
-        review_layout.addWidget(add_review_item, alignment=Qt.AlignmentFlag.AlignLeft)
+        edit_review_item = QPushButton("ویرایش بند انتخاب‌شده")
+        edit_review_item.setObjectName("secondaryActionButton")
+        edit_review_item.clicked.connect(self.edit_review_item)
+        delete_review_item = QPushButton("حذف بند انتخاب‌شده")
+        delete_review_item.setObjectName("dangerActionButton")
+        delete_review_item.clicked.connect(self.delete_review_item)
+        review_actions.addWidget(add_review_item)
+        review_actions.addWidget(edit_review_item)
+        review_actions.addWidget(delete_review_item)
+        review_actions.addStretch(1)
+        review_layout.addLayout(review_actions)
         self.review_box.setLayout(review_layout)
         if program_record and program_record["program_type"] == "بازدید":
             self.review_box.setVisible(False)
@@ -844,9 +856,80 @@ class ProgramWorkflowDialog(QDialog):
                 row["own_rank"], row["superior_rank"], row["notes"], row["item_order"],
             )
             for column, value in enumerate(values):
-                self.review_items_table.setItem(
-                    row_index, column, QTableWidgetItem(str(value))
-                )
+                cell = QTableWidgetItem(str(value))
+                if column == 0:
+                    cell.setData(Qt.ItemDataRole.UserRole, int(row["id"]))
+                self.review_items_table.setItem(row_index, column, cell)
+
+    def selected_review_item_id(self) -> int | None:
+        row = self.review_items_table.currentRow()
+        if row < 0:
+            QMessageBox.information(self, "انتخاب بند", "ابتدا یک بند بازبینه را انتخاب کنید.")
+            return None
+        item = self.review_items_table.item(row, 0)
+        return int(item.data(Qt.ItemDataRole.UserRole)) if item else None
+
+    def edit_review_item(self) -> None:
+        item_id = self.selected_review_item_id()
+        if item_id is None:
+            return
+        row_index = self.review_items_table.currentRow()
+        current = [self.review_items_table.item(row_index, col).text()
+                   for col in range(6)]
+        item_text, accepted = QInputDialog.getMultiLineText(
+            self, "ویرایش بند بازبینه", "متن بند:", current[0]
+        )
+        if not accepted:
+            return
+        score, accepted = QInputDialog.getDouble(
+            self, "ویرایش نمره", "نمره (۰ تا ۱۰۰):",
+            float(current[1]), 0, 100, 2
+        )
+        if not accepted:
+            return
+        quality, accepted = QInputDialog.getDouble(
+            self, "ویرایش کیفیت اجرا", "کیفیت اجرا (۰ تا ۴):",
+            float(current[2]), 0, 4, 2
+        )
+        if not accepted:
+            return
+        own_rank, accepted = QInputDialog.getText(
+            self, "ویرایش رده خودی", "رده خودی:", text=current[3]
+        )
+        if not accepted:
+            return
+        superior_rank, accepted = QInputDialog.getText(
+            self, "ویرایش رده مافوق", "رده مافوق:", text=current[4]
+        )
+        if not accepted:
+            return
+        notes, accepted = QInputDialog.getMultiLineText(
+            self, "ویرایش توضیحات", "توضیحات:", current[5]
+        )
+        if not accepted:
+            return
+        try:
+            self.store.update_review_item(
+                item_id, item_text, score, quality, own_rank, superior_rank, notes
+            )
+        except ValueError as exc:
+            QMessageBox.warning(self, "ویرایش بند ناموفق", str(exc))
+            return
+        self.refresh_review_items()
+
+    def delete_review_item(self) -> None:
+        item_id = self.selected_review_item_id()
+        if item_id is None:
+            return
+        answer = QMessageBox.question(
+            self, "تأیید حذف بند",
+            "بند انتخاب‌شده از پرونده محلی حذف شود؟",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer == QMessageBox.StandardButton.Yes:
+            self.store.delete_review_item(item_id)
+            self.refresh_review_items()
 
     def add_review_item(self) -> None:
         target_id = self.review_target_combo.currentData()
