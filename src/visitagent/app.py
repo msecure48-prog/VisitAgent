@@ -301,6 +301,57 @@ class ProgramWorkflowDialog(QDialog):
         save_organization = QPushButton("ذخیره اطلاعات سازماندهی")
         save_organization.clicked.connect(self.save_organization)
 
+        self.review_box = QGroupBox("۳. بازبینی (فقط برای برنامه بازرسی)")
+        review_layout = QVBoxLayout()
+        target_form = QFormLayout()
+        self.review_target_code = QLineEdit()
+        self.review_target_code.setPlaceholderText("کد یا شماره بازبینه")
+        program_record = self.store.get_program(self.program_id)
+        self.review_date_input = QLineEdit(
+            program_record["end_date"] if program_record else ""
+        )
+        target_form.addRow("کد / شماره بازبینه:", self.review_target_code)
+        target_form.addRow("تاریخ بازبینه:", self.review_date_input)
+        review_layout.addLayout(target_form)
+        add_target = QPushButton("ثبت بازبینه")
+        add_target.clicked.connect(self.add_review_target)
+        review_layout.addWidget(add_target, alignment=Qt.AlignmentFlag.AlignLeft)
+        self.review_target_combo = QComboBox()
+        self.review_target_combo.currentIndexChanged.connect(self.refresh_review_items)
+        review_layout.addWidget(QLabel("بازبینه انتخاب‌شده:"))
+        review_layout.addWidget(self.review_target_combo)
+        self.review_items_table = QTableWidget(0, 7)
+        self.review_items_table.setHorizontalHeaderLabels(
+            ["متن بند", "نمره", "کیفیت", "رده خودی", "رده مافوق", "توضیحات", "ردیف"]
+        )
+        self.review_items_table.horizontalHeader().setStretchLastSection(True)
+        self.review_items_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        review_layout.addWidget(self.review_items_table)
+        item_form = QFormLayout()
+        self.review_item_text = QLineEdit()
+        self.review_item_score = QDoubleSpinBox()
+        self.review_item_score.setRange(0, 100)
+        self.review_item_score.setDecimals(2)
+        self.review_item_quality = QDoubleSpinBox()
+        self.review_item_quality.setRange(0, 4)
+        self.review_item_quality.setDecimals(2)
+        self.review_own_rank = QLineEdit()
+        self.review_superior_rank = QLineEdit()
+        self.review_notes = QLineEdit()
+        item_form.addRow("متن بند بازبینه:", self.review_item_text)
+        item_form.addRow("نمره (۰ تا ۱۰۰):", self.review_item_score)
+        item_form.addRow("کیفیت اجرا (۰ تا ۴):", self.review_item_quality)
+        item_form.addRow("رده خودی:", self.review_own_rank)
+        item_form.addRow("رده مافوق:", self.review_superior_rank)
+        item_form.addRow("توضیحات:", self.review_notes)
+        review_layout.addLayout(item_form)
+        add_review_item = QPushButton("ثبت بند بازبینه")
+        add_review_item.clicked.connect(self.add_review_item)
+        review_layout.addWidget(add_review_item, alignment=Qt.AlignmentFlag.AlignLeft)
+        self.review_box.setLayout(review_layout)
+        if program_record and program_record["program_type"] == "بازدید":
+            self.review_box.setVisible(False)
+
         self.personnel_table = QTableWidget(0, 1)
         self.personnel_table.setHorizontalHeaderLabels(["شماره پرسنلی اعضای گروه"])
         self.personnel_table.horizontalHeader().setStretchLastSection(True)
@@ -320,6 +371,7 @@ class ProgramWorkflowDialog(QDialog):
         layout.addWidget(self.step_table)
         layout.addWidget(organization_box)
         layout.addWidget(save_organization, alignment=Qt.AlignmentFlag.AlignLeft)
+        layout.addWidget(self.review_box)
         form = QFormLayout()
         form.addRow("وضعیت جدید:", self.status_input)
         form.addRow("شرح / نتیجه:", self.detail_input)
@@ -360,6 +412,69 @@ class ProgramWorkflowDialog(QDialog):
         QMessageBox.information(self, "ذخیره شد", "اطلاعات سازماندهی در پرونده محلی ذخیره شد.")
         self.refresh()
 
+    def refresh_review_targets(self) -> None:
+        current_id = self.review_target_combo.currentData()
+        self.review_target_combo.blockSignals(True)
+        self.review_target_combo.clear()
+        for target in self.store.list_review_targets(self.program_id):
+            self.review_target_combo.addItem(
+                f'{target["target_code"]} — {target["review_date"]}', target["id"]
+            )
+        if current_id is not None:
+            index = self.review_target_combo.findData(current_id)
+            if index >= 0:
+                self.review_target_combo.setCurrentIndex(index)
+        self.review_target_combo.blockSignals(False)
+        self.refresh_review_items()
+
+    def add_review_target(self) -> None:
+        try:
+            self.store.add_review_target(
+                self.program_id, self.review_target_code.text(),
+                self.review_date_input.text(),
+            )
+        except ValueError as exc:
+            QMessageBox.warning(self, "ثبت بازبینه ناموفق", str(exc))
+            return
+        self.review_target_code.clear()
+        self.refresh_review_targets()
+
+    def refresh_review_items(self) -> None:
+        target_id = self.review_target_combo.currentData()
+        rows = self.store.list_review_items(target_id) if target_id is not None else []
+        self.review_items_table.setRowCount(len(rows))
+        for row_index, row in enumerate(rows):
+            values = (
+                row["item_text"], row["score"], row["execution_quality"],
+                row["own_rank"], row["superior_rank"], row["notes"], row["item_order"],
+            )
+            for column, value in enumerate(values):
+                self.review_items_table.setItem(
+                    row_index, column, QTableWidgetItem(str(value))
+                )
+
+    def add_review_item(self) -> None:
+        target_id = self.review_target_combo.currentData()
+        if target_id is None:
+            QMessageBox.information(self, "انتخاب بازبینه", "ابتدا بازبینه را ثبت و انتخاب کنید.")
+            return
+        next_order = self.review_items_table.rowCount() + 1
+        try:
+            self.store.add_review_item(
+                target_id, self.review_item_text.text(),
+                self.review_item_score.value(), self.review_item_quality.value(),
+                self.review_own_rank.text(), self.review_superior_rank.text(),
+                self.review_notes.text(), next_order,
+            )
+        except ValueError as exc:
+            QMessageBox.warning(self, "ثبت بند ناموفق", str(exc))
+            return
+        self.review_item_text.clear()
+        self.review_own_rank.clear()
+        self.review_superior_rank.clear()
+        self.review_notes.clear()
+        self.refresh_review_items()
+
     def refresh(self) -> None:
         names = dict(WORKFLOW_STEPS)
         steps = self.store.list_steps(self.program_id)
@@ -375,6 +490,7 @@ class ProgramWorkflowDialog(QDialog):
                 if column == 0:
                     item.setData(Qt.ItemDataRole.UserRole, step["step_key"])
                 self.step_table.setItem(index, column, item)
+        self.refresh_review_targets()
         people = self.store.list_personnel(self.program_id, "group")
         self.personnel_table.setRowCount(len(people))
         for index, code in enumerate(people):
