@@ -52,6 +52,12 @@ CREATE TABLE IF NOT EXISTS source_files (
     sha256 TEXT NOT NULL,
     added_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS program_step_preferences (
+    program_id INTEGER NOT NULL REFERENCES programs(id) ON DELETE CASCADE,
+    step_key TEXT NOT NULL,
+    enabled INTEGER NOT NULL CHECK(enabled IN (0, 1)),
+    PRIMARY KEY(program_id, step_key)
+);
 CREATE TABLE IF NOT EXISTS step_runs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     program_id INTEGER NOT NULL REFERENCES programs(id) ON DELETE CASCADE,
@@ -136,8 +142,22 @@ class LocalStore:
     def initialize(self) -> None:
         with self.connect() as connection:
             connection.executescript(SCHEMA)
+            # Existing local program records receive the agreed default selection.
+            connection.execute(
+                """INSERT OR IGNORE INTO program_step_preferences
+                   (program_id, step_key, enabled)
+                   SELECT p.id, s.step_key,
+                          CASE WHEN s.step_key IN ('commendations', 'discipline')
+                               THEN 0 ELSE 1 END
+                   FROM programs p CROSS JOIN step_runs s
+                   WHERE s.program_id = p.id"""
+            )
 
-    def create_program(self, program_code: str, **fields: str) -> int:
+    def create_program(
+        self, program_code: str,
+        step_preferences: dict[str, bool] | None = None,
+        **fields: str,
+    ) -> int:
         """Create a program and its seven resumable workflow steps."""
         code = program_code.strip()
         if not code:
@@ -150,17 +170,98 @@ class LocalStore:
         columns = ["program_code", *values]
         placeholders = ", ".join("?" for _ in columns)
         sql = f"INSERT INTO programs ({', '.join(columns)}) VALUES ({placeholders})"
+        preferences = {
+            key: bool((step_preferences or {}).get(
+                key, key not in {"commendations", "discipline"}
+            ))
+            for key, _ in WORKFLOW_STEPS
+        }
+        if step_preferences:
+            unknown = set(step_preferences) - {key for key, _ in WORKFLOW_STEPS}
+            if unknown:
+                raise ValueError(f"Unknown workflow step preferences: {sorted(unknown)}")
+            if any(not isinstance(value, bool) for value in step_preferences.values()):
+                raise ValueError("Step preferences must contain boolean values.")
         with self.connect() as connection:
             cursor = connection.execute(sql, [code, *values.values()])
             program_id = int(cursor.lastrowid)
             connection.executemany(
-                "INSERT INTO step_runs (program_id, step_key, status) VALUES (?, ?, ?)",
+                "INSERT INTO program_step_preferences (program_id, step_key, enabled) VALUES (?, ?, ?)",
+                [(program_id, key, int(enabled)) for key, enabled in preferences.items()],
+            )
+            connection.executemany(
+                "INSERT INTO step_runs (program_id, step_key, status, details) VALUES (?, ?, ?, ?)",
                 [
-                    (program_id, key, "skipped" if key == "review" and values.get("program_type") == "بازدید" else "pending")
+                    (
+                        program_id, key,
+                        "skipped" if not preferences[key] or (
+                            key == "review" and values.get("program_type") == "بازدید"
+                        ) else "pending",
+                        "غیرفعال توسط کاربر" if not preferences[key] else (
+                            "برای برنامه بازدید نیاز نیست" if key == "review" and values.get("program_type") == "بازدید" else ""
+                        ),
+                    )
                     for key, _ in WORKFLOW_STEPS
                 ],
             )
             return program_id
+
+    def get_step_preferences(self, program_id: int) -> dict[str, bool]:
+        """Return per-program enabled/disabled workflow sections."""
+        with self.connect() as connection:
+            rows = connection.execute(
+                "SELECT step_key, enabled FROM program_step_preferences WHERE program_id = ?",
+                (program_id,),
+            ).fetchall()
+        found = {row["step_key"]: bool(row["enabled"]) for row in rows}
+        return {
+            key: found.get(key, key not in {"commendations", "discipline"})
+            for key, _ in WORKFLOW_STEPS
+        }
+
+    def set_step_preferences(self, program_id: int, preferences: dict[str, bool]) -> None:
+        """Persist selections and synchronize disabled steps to skipped."""
+        valid_keys = {key for key, _ in WORKFLOW_STEPS}
+        if set(preferences) - valid_keys:
+            raise ValueError("Unknown workflow step preference.")
+        if any(not isinstance(value, bool) for value in preferences.values()):
+            raise ValueError("Step preferences must contain boolean values.")
+        with self.connect() as connection:
+            program = connection.execute(
+                "SELECT program_type FROM programs WHERE id = ?", (program_id,)
+            ).fetchone()
+            if program is None:
+                raise ValueError("Program was not found.")
+            for key, _ in WORKFLOW_STEPS:
+                enabled = preferences.get(
+                    key, key not in {"commendations", "discipline"}
+                )
+                connection.execute(
+                    """INSERT INTO program_step_preferences (program_id, step_key, enabled)
+                       VALUES (?, ?, ?) ON CONFLICT(program_id, step_key)
+                       DO UPDATE SET enabled = excluded.enabled""",
+                    (program_id, key, int(enabled)),
+                )
+                current = connection.execute(
+                    "SELECT status, details FROM step_runs WHERE program_id = ? AND step_key = ?",
+                    (program_id, key),
+                ).fetchone()
+                if not enabled:
+                    connection.execute(
+                        """UPDATE step_runs SET status = 'skipped',
+                           details = 'غیرفعال توسط کاربر', updated_at = CURRENT_TIMESTAMP
+                           WHERE program_id = ? AND step_key = ?""",
+                        (program_id, key),
+                    )
+                elif current and current["status"] == "skipped" and current["details"] == "غیرفعال توسط کاربر":
+                    new_status = "skipped" if key == "review" and program["program_type"] == "بازدید" else "pending"
+                    new_details = "برای برنامه بازدید نیاز نیست" if new_status == "skipped" else ""
+                    connection.execute(
+                        """UPDATE step_runs SET status = ?, details = ?, updated_at = CURRENT_TIMESTAMP
+                           WHERE program_id = ? AND step_key = ?""",
+                        (new_status, new_details, program_id, key),
+                    )
+
 
 
     def search_program_reports(self, filters: dict[str, str] | None = None) -> list[sqlite3.Row]:
@@ -288,6 +389,8 @@ class LocalStore:
             raise ValueError(f"Unknown workflow step: {step_key}")
         if status not in STEP_STATUSES:
             raise ValueError(f"Invalid step status: {status}")
+        if not self.get_step_preferences(program_id).get(step_key, True):
+            raise ValueError("This workflow section is disabled for this program.")
         with self.connect() as connection:
             cursor = connection.execute(
                 """UPDATE step_runs
