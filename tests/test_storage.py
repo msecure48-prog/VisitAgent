@@ -327,3 +327,46 @@ def test_personnel_action_edit_delete_and_validation(tmp_path):
             pass
         else:
             raise AssertionError("Invalid personnel action data must be rejected.")
+
+
+def test_report_file_metadata_is_persisted_and_deduplicated(tmp_path):
+    database = tmp_path / "visitagent.sqlite3"
+    store = LocalStore(database)
+    program_id = make_program(store)
+    digest = "a" * 64
+    first_id = store.add_source_file(
+        program_id, "report.pdf", str(tmp_path / "Reports" / "report.pdf"),
+        "report", digest,
+    )
+    duplicate_id = store.add_source_file(
+        program_id, "copy.pdf", str(tmp_path / "Reports" / "copy.pdf"),
+        "report", digest,
+    )
+    assert duplicate_id == first_id
+
+    reopened = LocalStore(database)
+    files = reopened.list_source_files(program_id, "report")
+    assert len(files) == 1
+    assert files[0]["original_name"] == "report.pdf"
+    assert files[0]["sha256"] == digest
+    assert reopened.delete_source_file(first_id) is True
+    assert reopened.delete_source_file(first_id) is False
+    assert reopened.list_source_files(program_id, "report") == []
+
+
+def test_source_file_rejects_invalid_metadata_and_unknown_program(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    program_id = make_program(store)
+    invalid = [
+        (program_id, "", "path", "report", "a" * 64),
+        (program_id, "file.pdf", "", "report", "a" * 64),
+        (program_id, "file.pdf", "path", "report", "not-a-hash"),
+        (999, "file.pdf", "path", "report", "a" * 64),
+    ]
+    for args in invalid:
+        try:
+            store.add_source_file(*args)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid source file metadata must fail.")
