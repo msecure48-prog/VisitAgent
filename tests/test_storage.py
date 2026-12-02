@@ -370,3 +370,61 @@ def test_source_file_rejects_invalid_metadata_and_unknown_program(tmp_path):
             pass
         else:
             raise AssertionError("Invalid source file metadata must fail.")
+
+def test_report_search_combines_filters_and_calculates_completion(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    first = make_program(store)
+    second = store.create_program(
+        "TEST-002", visitor_unit="یگان ج", visited_unit="یگان د",
+        start_date="1405/10/01", end_date="1405/10/02",
+        program_type="بازدید", inspection_type="بازدید عادی",
+    )
+    store.update_step(first, "organization", "failed", "خطای نمونه")
+    store.add_personnel(first, "12345", "group")
+    store.add_personnel_action(first, "commendation", "23456", "علت")
+    rows = store.search_program_reports({
+        "program_code": "TEST-001",
+        "visitor_unit": "بازدیدکننده",
+        "date_from": "1405/09/01",
+        "date_to": "1405/09/30",
+        "group_personnel": "123",
+        "commendation_personnel": "234",
+        "completion_status": "خطادار",
+    })
+    assert len(rows) == 1
+    assert rows[0]["id"] == first
+    assert rows[0]["completion_status"] == "خطادار"
+    assert rows[0]["group_personnel"] == "12345"
+    assert rows[0]["commendation_personnel"] == "23456"
+    assert store.search_program_reports({"completion_status": "تکمیل‌شده"}) == []
+
+
+def test_report_search_validates_date_range(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    for filters in (
+        {"date_from": "1405-09-01"},
+        {"date_from": "1405/10/01", "date_to": "1405/09/01"},
+    ):
+        try:
+            store.search_program_reports(filters)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid report date filters must be rejected.")
+
+
+def test_excel_report_export_creates_rtl_workbook(tmp_path):
+    from openpyxl import load_workbook
+    from visitagent.reports import export_reports_to_excel
+
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    make_program(store)
+    rows = store.search_program_reports()
+    destination = tmp_path / "reports" / "report.xlsx"
+    export_reports_to_excel(rows, destination)
+    workbook = load_workbook(destination)
+    sheet = workbook["گزارش برنامه‌ها"]
+    assert sheet.sheet_view.rightToLeft is True
+    assert sheet.cell(1, 1).value == "کد برنامه"
+    assert sheet.cell(2, 1).value == "TEST-001"
+
