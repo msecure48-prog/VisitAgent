@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QDialog,
     QDoubleSpinBox,
+    QFileDialog,
     QGroupBox,
     QInputDialog,
     QMessageBox,
@@ -30,6 +31,7 @@ from PySide6.QtWidgets import (
 )
 
 from visitagent.storage import LocalStore, WORKFLOW_STEPS
+from visitagent.document_reader import extract_agreement_descriptions
 
 
 def data_directory() -> Path:
@@ -372,11 +374,14 @@ class ProgramWorkflowDialog(QDialog):
         agreement_actions = QHBoxLayout()
         add_agreement = QPushButton("افزودن توافق")
         add_agreement.clicked.connect(self.add_agreement)
+        import_agreements = QPushButton("استخراج توافق‌ها از Word")
+        import_agreements.clicked.connect(self.import_agreements_from_docx)
         edit_agreement = QPushButton("ویرایش توافق")
         edit_agreement.clicked.connect(self.edit_agreement)
         delete_agreement = QPushButton("حذف توافق")
         delete_agreement.clicked.connect(self.delete_agreement)
         agreement_actions.addWidget(add_agreement)
+        agreement_actions.addWidget(import_agreements)
         agreement_actions.addWidget(edit_agreement)
         agreement_actions.addWidget(delete_agreement)
         agreement_actions.addStretch(1)
@@ -506,6 +511,43 @@ class ProgramWorkflowDialog(QDialog):
         self.review_superior_rank.clear()
         self.review_notes.clear()
         self.refresh_review_items()
+
+    def import_agreements_from_docx(self) -> None:
+        file_path, _ = QFileDialog.getOpenFileName(
+            self, "انتخاب فایل توافقات Word", "",
+            "Word Document (*.docx)",
+        )
+        if not file_path:
+            return
+        try:
+            descriptions = extract_agreement_descriptions(file_path)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "استخراج ناموفق", str(exc))
+            return
+        preview = "\\n".join(
+            f"{index}. {description}"
+            for index, description in enumerate(descriptions, start=1)
+        )
+        answer = QMessageBox.question(
+            self, "تأیید توافق‌های استخراج‌شده",
+            "فقط ستون «شرح توافق» استخراج شده است. ستون‌های یگان اجراکننده و مهلت اجرا خوانده یا ثبت نمی‌شوند.\n\n"
+            + preview
+            + "\\n\\nآیا همه موارد نمایش‌داده‌شده در پرونده ثبت شوند؟",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            count = self.store.add_agreements(self.program_id, descriptions)
+        except ValueError as exc:
+            QMessageBox.warning(self, "ثبت توافق‌ها ناموفق", str(exc))
+            return
+        self.refresh_agreements()
+        QMessageBox.information(
+            self, "ثبت انجام شد",
+            f"{count} شرح توافق در پرونده محلی ذخیره شد. نیاز به پیگیری برای همه موارد فعلاً «ندارد» است.",
+        )
 
     def refresh_agreements(self) -> None:
         rows = self.store.list_agreements(self.program_id)
