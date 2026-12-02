@@ -114,3 +114,12 @@ A GitHub Actions workflow runs tests and creates a Windows x64 PyInstaller folde
 - The selection is saved per program in SQLite. Disabled sections are marked skipped and their section editors are hidden in the local workflow.
 - Re-enabling a section that was skipped by this selection returns it to pending. A visit program's review step remains skipped by program type.
 - This is local workflow selection behavior; actual portal submission automation is not yet connected or verified.
+
+
+## Visual interface
+
+- Persian-first right-to-left layout with a coordinated blue, teal, green, purple, and orange palette.
+- Rounded cards, high-contrast interactive buttons, visible hover/pressed/focus states, and clear table selection.
+- Input controls use consistent spacing, borders, and focus treatment.
+- The application selects an installed Vazirmatn/Vazir font when available, with Segoe UI/Tahoma fallbacks for offline Windows systems.
+- Workflow and reporting dialogs share the same application theme and semantic action icons.
