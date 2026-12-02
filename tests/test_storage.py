@@ -502,3 +502,26 @@ def test_visit_review_remains_skipped_even_when_enabled(tmp_path):
     review_step = next(row for row in store.list_steps(program_id) if row["step_key"] == "review")
     assert review_step["status"] == "skipped"
 
+
+
+def test_report_step_cannot_be_completed_before_verified_portal_upload(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.db")
+    program_id = store.create_program(
+        program_code="RPT-VERIFY",
+        visitor_unit="یگان الف",
+        visited_unit="یگان ب",
+        start_date="1405/09/12",
+        end_date="1405/09/13",
+        program_type="بازدید",
+        inspection_type="عادی",
+    )
+    try:
+        store.update_step(program_id, "report", "completed", "فایل محلی انتخاب شد")
+    except ValueError as exc:
+        assert "uploaded to the intranet portal" in str(exc)
+    else:
+        raise AssertionError(
+            "A locally stored report must not be marked completed before portal upload verification."
+        )
+    steps = {row["step_key"]: row for row in store.list_steps(program_id)}
+    assert steps["report"]["status"] == "pending"
