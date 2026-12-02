@@ -524,7 +524,7 @@ class ProgramWorkflowDialog(QDialog):
         except (OSError, ValueError) as exc:
             QMessageBox.warning(self, "استخراج ناموفق", str(exc))
             return
-        preview = "\\n".join(
+        preview = "\n".join(
             f"{index}. {description}"
             for index, description in enumerate(descriptions, start=1)
         )
@@ -532,7 +532,7 @@ class ProgramWorkflowDialog(QDialog):
             self, "تأیید توافق‌های استخراج‌شده",
             "فقط ستون «شرح توافق» استخراج شده است. ستون‌های یگان اجراکننده و مهلت اجرا خوانده یا ثبت نمی‌شوند.\n\n"
             + preview
-            + "\\n\\nآیا همه موارد نمایش‌داده‌شده در پرونده ثبت شوند؟",
+            + "\n\nآیا همه موارد نمایش‌داده‌شده در پرونده ثبت شوند؟",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
