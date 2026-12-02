@@ -396,6 +396,16 @@ class LocalStore:
             )
         if not self.get_step_preferences(program_id).get(step_key, True):
             raise ValueError("This workflow section is disabled for this program.")
+        if status == "completed" and step_key == "organization":
+            with self.connect() as connection:
+                saved = connection.execute(
+                    "SELECT 1 FROM organization_details WHERE program_id = ?",
+                    (program_id,),
+                ).fetchone()
+            if saved is None:
+                raise ValueError(
+                    "The organization step requires saved organization details."
+                )
         if status == "completed" and step_key == "group":
             with self.connect() as connection:
                 count = connection.execute(
@@ -413,6 +423,10 @@ class LocalStore:
                 ).fetchone()
                 if program is None:
                     raise ValueError("Program was not found.")
+                if program["program_type"] == "بازدید":
+                    raise ValueError(
+                        "The review step is not applicable to visit programs."
+                    )
                 if program["program_type"] == "بازرسی":
                     complete_target = connection.execute(
                         """SELECT 1 FROM review_targets AS target
