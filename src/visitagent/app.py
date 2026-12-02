@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from visitagent.file_types import REPORT_FILE_EXTENSIONS
 from visitagent.storage import LocalStore, WORKFLOW_STEPS
 from visitagent.document_reader import extract_agreement_descriptions, extract_review_document_text
 from visitagent.reports import ReportDialog
@@ -958,19 +959,14 @@ class ProgramWorkflowDialog(QDialog):
 
     def select_initial_report_files(self) -> None:
         """Select report attachments on the first program-entry screen."""
-        file_filter = (
-            "فایل‌های گزارش (*.jpg *.jpeg *.png *.bmp *.tif *.tiff *.webp "
-            "*.doc *.docx *.xls *.xlsx *.ppt *.pptx *.pdf *.txt)"
-        )
+        patterns = " ".join(f"*{extension}" for extension in sorted(REPORT_FILE_EXTENSIONS))
+        file_filter = f"فایل‌های گزارش ({patterns})"
         selected, _ = QFileDialog.getOpenFileNames(
             self, "انتخاب فایل‌های گزارش برنامه", "", file_filter
         )
         if not selected:
             return
-        allowed = {
-            ".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp",
-            ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".pdf", ".txt",
-        }
+        allowed = REPORT_FILE_EXTENSIONS
         added = 0
         for item in selected:
             path = Path(item)
