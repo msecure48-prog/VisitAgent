@@ -125,11 +125,11 @@ A GitHub Actions workflow runs tests and creates a Windows x64 PyInstaller folde
 - Workflow and reporting dialogs share the same application theme and semantic action icons.
 
 
-## Document extraction engine
+## File handling rules
 
-- The local extraction API reads DOCX paragraphs/tables, XLSX worksheet values, PPTX slide text/tables, and text-based PDF pages.
-- Extraction output is normalized into ordered sections and includes source path, file type, warnings, and an OCR-needed flag.
-- Scanned PDF pages and image files are detected but not yet OCR-processed. The OCR adapter runs locally with no network calls. The next increment must bundle and verify the Windows Tesseract runtime and Persian language data for turnkey offline use.
-- Legacy binary Office formats (.doc, .xls, .ppt) are not supported by this first extraction engine; convert them to DOCX, XLSX, or PPTX before importing.
-- The OCR adapter searches the app's `resources/ocr` folders first, then a local Tesseract installation; it requires `fas.traineddata` and reports a clear warning when either asset is missing.
-- The extractor is read-only and does not submit or modify portal records.
+- Only two workflow areas read Word documents: review/checklist and agreements. The extracted fields must be presented for operator review before local saving or portal entry.
+- Agreement import reads only the explicitly labeled «شرح توافق» column. Executing-unit and deadline columns are ignored.
+- Review import is also restricted to Word documents. Its exact field mapping will be implemented after the actual Word template structure is confirmed; no guessed column mapping is used.
+- Report files are selected on the first program-entry screen and assigned to that program. Supported attachments include common image, Word, Excel, PowerPoint, PDF, and text formats.
+- Report files are copied unchanged into the program's local folder and indexed by SHA-256. Their contents are not read, extracted, OCR-processed, or modified.
+- Local report storage only prepares the file for the report step. Actual intranet upload remains unimplemented until portal pages and selectors are inspected and tested.
