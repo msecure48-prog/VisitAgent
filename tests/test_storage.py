@@ -56,6 +56,7 @@ def test_step_progress_survives_reopening_database(tmp_path):
     database = tmp_path / "visitagent.sqlite3"
     store = LocalStore(database)
     program_id = make_program(store)
+    store.save_organization(program_id, "زمینی", 1, None)
     store.update_step(program_id, "organization", "completed", "اطلاعات ذخیره شد")
     store.update_step(program_id, "group", "in_progress", "در حال ثبت اعضا")
 
