@@ -16,6 +16,8 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMainWindow,
     QDialog,
+    QDoubleSpinBox,
+    QGroupBox,
     QInputDialog,
     QMessageBox,
     QPushButton,
@@ -278,6 +280,27 @@ class ProgramWorkflowDialog(QDialog):
         self.detail_input.setPlaceholderText("یادداشت یا نتیجه این مرحله")
         save_step = QPushButton("ذخیره وضعیت مرحله انتخاب‌شده")
         save_step.clicked.connect(self.save_step)
+        organization_box = QGroupBox("۱. سازماندهی")
+        organization_form = QFormLayout()
+        self.travel_mode_input = QComboBox()
+        self.travel_mode_input.addItems(["زمینی", "هوایی"])
+        self.supervision_days_input = QDoubleSpinBox()
+        self.supervision_days_input.setRange(0.5, 365)
+        self.supervision_days_input.setDecimals(1)
+        self.supervision_days_input.setSingleStep(0.5)
+        self.supervision_days_input.setValue(1)
+        self.distance_input = QDoubleSpinBox()
+        self.distance_input.setRange(0, 1000000)
+        self.distance_input.setDecimals(1)
+        self.distance_input.setSpecialValueText("ثبت نشده")
+        self.distance_input.setValue(0)
+        organization_form.addRow("نحوه سفر:", self.travel_mode_input)
+        organization_form.addRow("مدت نظارت (روز):", self.supervision_days_input)
+        organization_form.addRow("مسافت (کیلومتر، اختیاری):", self.distance_input)
+        organization_box.setLayout(organization_form)
+        save_organization = QPushButton("ذخیره اطلاعات سازماندهی")
+        save_organization.clicked.connect(self.save_organization)
+
         self.personnel_table = QTableWidget(0, 1)
         self.personnel_table.setHorizontalHeaderLabels(["شماره پرسنلی اعضای گروه"])
         self.personnel_table.horizontalHeader().setStretchLastSection(True)
@@ -286,6 +309,8 @@ class ProgramWorkflowDialog(QDialog):
         layout = QVBoxLayout()
         layout.addWidget(QLabel("هفت مرحله پرونده — وضعیت‌ها به‌صورت محلی ذخیره می‌شوند."))
         layout.addWidget(self.step_table)
+        layout.addWidget(organization_box)
+        layout.addWidget(save_organization, alignment=Qt.AlignmentFlag.AlignLeft)
         form = QFormLayout()
         form.addRow("وضعیت جدید:", self.status_input)
         form.addRow("شرح / نتیجه:", self.detail_input)
@@ -296,6 +321,34 @@ class ProgramWorkflowDialog(QDialog):
         layout.addWidget(add_person, alignment=Qt.AlignmentFlag.AlignLeft)
         self.setLayout(layout)
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        saved_organization = self.store.get_organization(self.program_id)
+        if saved_organization is not None:
+            self.travel_mode_input.setCurrentText(saved_organization["travel_mode"])
+            self.supervision_days_input.setValue(saved_organization["supervision_days"])
+            self.distance_input.setValue(saved_organization["distance_km"] or 0)
+        self.refresh()
+
+    def save_organization(self) -> None:
+        distance = self.distance_input.value()
+        try:
+            self.store.save_organization(
+                self.program_id,
+                self.travel_mode_input.currentText(),
+                self.supervision_days_input.value(),
+                distance if distance > 0 else None,
+            )
+            self.store.update_step(
+                self.program_id, "organization", "completed",
+                "سازماندهی ذخیره شد؛ سفر: "
+                + self.travel_mode_input.currentText()
+                + "؛ مدت نظارت: "
+                + str(self.supervision_days_input.value())
+                + " روز",
+            )
+        except (ValueError, OSError) as exc:
+            QMessageBox.warning(self, "ذخیره ناموفق", str(exc))
+            return
+        QMessageBox.information(self, "ذخیره شد", "اطلاعات سازماندهی در پرونده محلی ذخیره شد.")
         self.refresh()
 
     def refresh(self) -> None:
