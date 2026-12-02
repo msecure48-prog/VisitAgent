@@ -6,6 +6,7 @@ import fitz
 
 from visitagent.document_reader import extract_agreement_descriptions
 from visitagent.document_extractor import extract_document
+from visitagent.ocr import OCRError, recognize_image
 
 
 def test_docx_general_extraction_reads_paragraphs_and_tables(tmp_path):
@@ -123,3 +124,33 @@ def test_docx_reader_rejects_non_docx_files(tmp_path):
         assert ".docx" in str(exc)
     else:
         raise AssertionError("Legacy .doc files must not be treated as DOCX.")
+
+
+
+def test_ocr_reports_missing_local_engine(tmp_path, monkeypatch):
+    from visitagent import ocr
+    image_path = tmp_path / "scan.png"
+    image_path.write_bytes(b"image")
+    monkeypatch.setattr(ocr, "find_tesseract", lambda: None)
+    try:
+        recognize_image(image_path)
+    except OCRError as exc:
+        assert "Tesseract" in str(exc)
+    else:
+        raise AssertionError("OCR must fail clearly when the offline engine is absent.")
+
+
+def test_ocr_requires_persian_language_data(tmp_path, monkeypatch):
+    from visitagent import ocr
+    image_path = tmp_path / "scan.png"
+    image_path.write_bytes(b"image")
+    executable = tmp_path / "tesseract.exe"
+    executable.write_bytes(b"stub")
+    monkeypatch.setattr(ocr, "find_tesseract", lambda: executable)
+    monkeypatch.setattr(ocr, "find_tessdata", lambda _exe: None)
+    try:
+        recognize_image(image_path)
+    except OCRError as exc:
+        assert "fas.traineddata" in str(exc)
+    else:
+        raise AssertionError("OCR must require the Persian traineddata file.")
