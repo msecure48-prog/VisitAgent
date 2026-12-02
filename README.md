@@ -2,7 +2,7 @@
 
 VisitAgent is an offline-first Windows desktop application intended to help prepare, organize, enter, and report visit/inspection program data in an internal intranet system.
 
-> **Development status:** local desktop prototype. Program creation/listing, per-program workflow checkpoints, the organization section, and group personnel management are implemented against local SQLite. The intranet workflow has not yet been connected or tested because the target system's actual pages, controls, and validation rules have not been inspected. A successful Windows build has not yet been verified.
+> **Development status:** local desktop prototype with a synthetic offline demo record. The local workflow and section editors are implemented against SQLite. The intranet workflow has not yet been connected or tested because the target system's actual pages, controls, and validation rules have not been inspected. The latest commit's Windows build is awaiting CI verification.
 
 ## Target environment
 
@@ -133,3 +133,16 @@ A GitHub Actions workflow runs tests and creates a Windows x64 PyInstaller folde
 - Report files are selected on the first program-entry screen and assigned to that program. Supported attachments include JPG/PNG/BMP/TIFF/WebP/GIF, Word, Excel, PowerPoint, PDF, TXT, CSV, RTF, and ODT/ODS/ODP formats.
 - Report files are copied unchanged into the program's local folder and indexed by SHA-256. Their contents are not read, extracted, OCR-processed, or modified.
 - Local report storage only prepares the file for the report step. Actual intranet upload remains unimplemented until portal pages and selectors are inspected and tested.
+
+## Offline demo mode
+
+1. Open the **برنامه‌های ذخیره‌شده** tab.
+2. Select **ساخت پرونده نمونه آزمایشی**.
+3. Open the generated record with code `DEMO-1405-001`.
+4. Explore all seven workflow sections using synthetic sample data.
+
+The demo record contains no real personnel information and never connects to the office portal. It includes a sample report text file stored locally without reading or parsing its content. The report step intentionally remains in progress because no intranet upload has taken place. Repeated clicks reuse the existing demo record rather than creating duplicates.
+
+## Windows test build
+
+The GitHub Actions workflow runs tests and builds both the onedir package and a single-file portable EXE. Download the artifact named `VisitAgent-Windows-x64` from a successful workflow run. The single-file EXE is easier to copy; the onedir package is useful for troubleshooting. Treat both as test builds until portal integration and offline deployment tests are complete.
