@@ -93,3 +93,36 @@ def test_visit_program_skips_review_step(tmp_path):
     steps = {row["step_key"]: row["status"] for row in store.list_steps(program_id)}
     assert steps["review"] == "skipped"
     assert steps["group"] == "pending"
+
+
+def test_organization_details_are_saved_and_updated(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    program_id = make_program(store)
+
+    store.save_organization(program_id)
+    first = store.get_organization(program_id)
+    assert first["travel_mode"] == "زمینی"
+    assert first["supervision_days"] == 1
+    assert first["distance_km"] is None
+
+    store.save_organization(program_id, "هوایی", 2.5, 120)
+    updated = store.get_organization(program_id)
+    assert updated["travel_mode"] == "هوایی"
+    assert updated["supervision_days"] == 2.5
+    assert updated["distance_km"] == 120
+
+
+def test_organization_rejects_invalid_values(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    program_id = make_program(store)
+    for args in [
+        (program_id, "دریایی", 1, None),
+        (program_id, "زمینی", 0, None),
+        (program_id, "زمینی", 1, -1),
+    ]:
+        try:
+            store.save_organization(*args)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid organization values must be rejected.")
