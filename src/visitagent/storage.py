@@ -396,6 +396,37 @@ class LocalStore:
             )
         if not self.get_step_preferences(program_id).get(step_key, True):
             raise ValueError("This workflow section is disabled for this program.")
+        if status == "completed" and step_key == "group":
+            with self.connect() as connection:
+                count = connection.execute(
+                    "SELECT COUNT(*) FROM personnel WHERE program_id = ? AND role = 'group'",
+                    (program_id,),
+                ).fetchone()[0]
+            if count == 0:
+                raise ValueError(
+                    "The group step requires at least one saved group member."
+                )
+        if status == "completed" and step_key == "review":
+            with self.connect() as connection:
+                program = connection.execute(
+                    "SELECT program_type FROM programs WHERE id = ?", (program_id,)
+                ).fetchone()
+                if program is None:
+                    raise ValueError("Program was not found.")
+                if program["program_type"] == "بازرسی":
+                    complete_target = connection.execute(
+                        """SELECT 1 FROM review_targets AS target
+                           JOIN review_items AS item ON item.target_id = target.id
+                           WHERE target.program_id = ?
+                           GROUP BY target.id
+                           HAVING COUNT(item.id) >= 5
+                           LIMIT 1""",
+                        (program_id,),
+                    ).fetchone()
+                    if complete_target is None:
+                        raise ValueError(
+                            "The review step requires a saved review target with at least five checklist items."
+                        )
         with self.connect() as connection:
             cursor = connection.execute(
                 """UPDATE step_runs
