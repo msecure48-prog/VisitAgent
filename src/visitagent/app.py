@@ -506,13 +506,14 @@ class MainWindow(QMainWindow):
 
     def _build_list_tab(self) -> QWidget:
         page = QWidget()
-        self.program_table = QTableWidget(0, 8)
+        self.program_table = QTableWidget(0, 9)
         self.program_table.setHorizontalHeaderLabels(
-            ["انتخاب", "کد برنامه", "یگان بازدیدکننده", "یگان بازدیدشونده", "تاریخ شروع",
-             "تاریخ پایان", "نوع برنامه", "وضعیت"]
+            ["انتخاب", "شناسه سامانه", "کد برنامه", "یگان بازدیدکننده",
+             "یگان بازدیدشونده", "تاریخ شروع", "تاریخ پایان", "نوع برنامه", "وضعیت"]
         )
         self.program_table.setColumnWidth(0, 62)
-        self.program_table.setColumnWidth(1, 120)
+        self.program_table.setColumnWidth(1, 135)
+        self.program_table.setColumnWidth(2, 120)
         self.program_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.program_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.program_table.setSelectionMode(QTableWidget.SelectionMode.ExtendedSelection)
@@ -903,7 +904,7 @@ class MainWindow(QMainWindow):
         if row < 0:
             QMessageBox.information(self, "انتخاب برنامه", "ابتدا یک برنامه را از فهرست انتخاب کنید.")
             return
-        code_item = self.program_table.item(row, 1)
+        code_item = self.program_table.item(row, 2)
         if code_item is None:
             return
         code = code_item.text()
@@ -927,7 +928,11 @@ class MainWindow(QMainWindow):
             )
             checkbox_item.setCheckState(Qt.CheckState.Unchecked)
             self.program_table.setItem(row_index, 0, checkbox_item)
-            for column, value in enumerate(values, start=1):
+            system_id_item = QTableWidgetItem("—")
+            system_id_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+            system_id_item.setToolTip("شناسه پس از اتصال و ثبت موفق در سامانه اداره نمایش داده می‌شود.")
+            self.program_table.setItem(row_index, 1, system_id_item)
+            for column, value in enumerate(values, start=2):
                 item = QTableWidgetItem(str(value or ""))
                 item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                 if column == 1:
@@ -959,7 +964,7 @@ class MainWindow(QMainWindow):
 
         selected = []
         for row_index in selected_rows:
-            item = self.program_table.item(row_index, 1)
+            item = self.program_table.item(row_index, 2)
             if item is None:
                 continue
             program_id = item.data(Qt.ItemDataRole.UserRole)
