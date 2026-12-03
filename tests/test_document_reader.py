@@ -77,3 +77,46 @@ def test_review_docx_preview_rejects_non_docx(tmp_path):
         assert ".docx" in str(exc)
     else:
         raise AssertionError("Review preview must accept only DOCX files.")
+
+
+def test_extract_review_items_maps_template_columns_and_persian_numbers(tmp_path):
+    from visitagent.document_reader import extract_review_items
+
+    path = tmp_path / "review-template.docx"
+    document = Document()
+    table = document.add_table(rows=1, cols=7)
+    headers = ["ردیف", "شرح بند", "نمره", "کیفیت", "خود رده", "رده مافوق", "شرح اقدامات"]
+    for cell, value in zip(table.rows[0].cells, headers):
+        cell.text = value
+    row = table.add_row().cells
+    values = ["۱", "بررسی وضعیت عوامل دربان و قرقاول درب جبهه مهران", "۹۵", "۳٫۸", "۵", "۰", "شرح اقدامات انجام شده مهران"]
+    for cell, value in zip(row, values):
+        cell.text = value
+    document.save(path)
+
+    result = extract_review_items(path)
+    assert result == [{
+        "item_text": values[1],
+        "score": 95.0,
+        "execution_quality": 3.8,
+        "own_rank": "۵",
+        "superior_rank": "۰",
+        "notes": values[6],
+    }]
+
+
+def test_extract_review_items_rejects_missing_template_columns(tmp_path):
+    from visitagent.document_reader import extract_review_items
+
+    path = tmp_path / "incomplete-review.docx"
+    document = Document()
+    table = document.add_table(rows=1, cols=2)
+    table.rows[0].cells[0].text = "شرح بند"
+    table.rows[0].cells[1].text = "نمره"
+    document.save(path)
+    try:
+        extract_review_items(path)
+    except ValueError as exc:
+        assert "شرح بند" in str(exc)
+    else:
+        raise AssertionError("An incomplete review template must fail.")
