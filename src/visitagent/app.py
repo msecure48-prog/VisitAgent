@@ -575,8 +575,6 @@ class ProgramWorkflowDialog(QWidget):
         self.store = store
         self.program_id = program_id
         self.step_preferences = self.store.get_step_preferences(self.program_id)
-        self.progress_label = QLabel()
-        self.progress_label.setObjectName("workflowProgressLabel")
         self.step_table = QTableWidget(0, 3)
         self.step_table.setHorizontalHeaderLabels(["مرحله", "وضعیت", "شرح / نتیجه"])
         self.step_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -597,23 +595,26 @@ class ProgramWorkflowDialog(QWidget):
         organization_form = QFormLayout()
         self.travel_mode_input = QComboBox()
         self.travel_mode_input.addItems(["زمینی", "هوایی"])
+        self.travel_mode_input.setMaximumWidth(170)
         self.supervision_days_input = QDoubleSpinBox()
         self.supervision_days_input.setRange(0.5, 365)
         self.supervision_days_input.setDecimals(1)
         self.supervision_days_input.setSingleStep(0.5)
+        self.supervision_days_input.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
+        self.supervision_days_input.setMaximumWidth(150)
         self.supervision_days_input.setValue(1)
         self.distance_input = QDoubleSpinBox()
         self.distance_input.setRange(0, 1000000)
         self.distance_input.setDecimals(1)
         self.distance_input.setSpecialValueText("ثبت نشده")
+        self.distance_input.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
+        self.distance_input.setMaximumWidth(150)
         self.distance_input.setValue(0)
         organization_form.addRow("نحوه سفر:", self.travel_mode_input)
         organization_form.addRow("مدت نظارت (روز):", self.supervision_days_input)
         organization_form.addRow("مسافت (کیلومتر، اختیاری):", self.distance_input)
         organization_box.setLayout(organization_form)
-        save_organization = QPushButton("ذخیره اطلاعات سازماندهی")
-        save_organization.setObjectName("saveOrganizationButton")
-        save_organization.clicked.connect(self.save_organization)
+        organization_box.setMaximumWidth(420)
 
         self.review_box = QGroupBox("۳. بازبینی (فقط برای برنامه بازرسی)")
         review_layout = QVBoxLayout()
@@ -777,10 +778,8 @@ class ProgramWorkflowDialog(QWidget):
         )
         layout.addWidget(back_button, alignment=Qt.AlignmentFlag.AlignLeft)
         layout.addWidget(QLabel("هفت مرحله پرونده — وضعیت‌ها به‌صورت محلی ذخیره می‌شوند."))
-        layout.addWidget(self.progress_label)
         layout.addWidget(self.step_table)
-        layout.addWidget(organization_box)
-        layout.addWidget(save_organization, alignment=Qt.AlignmentFlag.AlignLeft)
+        layout.addWidget(organization_box, alignment=Qt.AlignmentFlag.AlignLeft)
         layout.addWidget(self.review_box)
         layout.addWidget(self.agreements_box)
         layout.addWidget(self.commendations_box)
@@ -806,6 +805,9 @@ class ProgramWorkflowDialog(QWidget):
             self.travel_mode_input.setCurrentText(saved_organization["travel_mode"])
             self.supervision_days_input.setValue(saved_organization["supervision_days"])
             self.distance_input.setValue(saved_organization["distance_km"] or 0)
+        self.travel_mode_input.currentTextChanged.connect(self._save_organization_automatically)
+        self.supervision_days_input.valueChanged.connect(self._save_organization_automatically)
+        self.distance_input.valueChanged.connect(self._save_organization_automatically)
         self._apply_step_preferences()
         self.refresh()
         decorate_window(self)
@@ -827,9 +829,6 @@ class ProgramWorkflowDialog(QWidget):
                 program = self.store.get_program(self.program_id)
                 enabled = enabled and bool(program) and program["program_type"] != "بازدید"
             widget.setVisible(enabled)
-        # Organization's save button is adjacent to its editor; hide it too.
-        for button in self.findChildren(QPushButton, "saveOrganizationButton"):
-            button.setVisible(self.step_preferences.get("organization", True))
 
     def _build_personnel_action_box(
         self, title: str, action_type: str, article_number: int
@@ -950,7 +949,8 @@ class ProgramWorkflowDialog(QWidget):
             self.store.delete_personnel_action(action_id)
             self.refresh_personnel_actions()
 
-    def save_organization(self) -> None:
+    def _save_organization_automatically(self, *_args) -> None:
+        """Persist organization fields immediately when the user changes them."""
         distance = self.distance_input.value()
         try:
             self.store.save_organization(
@@ -970,7 +970,6 @@ class ProgramWorkflowDialog(QWidget):
         except (ValueError, OSError) as exc:
             QMessageBox.warning(self, "ذخیره ناموفق", str(exc))
             return
-        QMessageBox.information(self, "ذخیره شد", "اطلاعات سازماندهی در پرونده محلی ذخیره شد.")
         self.refresh()
 
     def preview_review_docx(self) -> None:
@@ -1323,24 +1322,6 @@ class ProgramWorkflowDialog(QWidget):
     def refresh(self) -> None:
         names = dict(WORKFLOW_STEPS)
         steps = self.store.list_steps(self.program_id)
-        total_steps = len(steps)
-        resolved_steps = sum(
-            1 for step in steps
-            if step["status"] in {"completed", "skipped"}
-        )
-        current_index = next(
-            (
-                index for index, step in enumerate(steps, start=1)
-                if step["status"] not in {"completed", "skipped"}
-            ),
-            total_steps,
-        )
-        remaining_steps = total_steps - resolved_steps
-        self.progress_label.setText(
-            f"پیشرفت پرونده: {resolved_steps} از {total_steps} مرحله تعیین‌تکلیف‌شده"
-            f"  |  مرحله جاری: {current_index} از {total_steps}"
-            f"  |  باقی‌مانده: {remaining_steps}"
-        )
         self.step_table.setRowCount(len(steps))
         for index, step in enumerate(steps):
             values = (
