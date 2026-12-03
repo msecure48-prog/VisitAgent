@@ -556,6 +556,33 @@ class MainWindow(QMainWindow):
                 page.hide()
                 page.setParent(controller)
 
+    def _close_active_workflow(self) -> None:
+        """Remove every stage tab belonging to the previous program."""
+        controller = getattr(self, "workflow_page", None)
+        pages = []
+        for page in (
+            list(getattr(self, "workflow_stage_pages", []))
+            + list(getattr(controller, "main_stage_pages", []))
+        ):
+            if page is not None and page not in pages:
+                pages.append(page)
+
+        for page in pages:
+            index = self.tabs.indexOf(page)
+            if index >= 0:
+                self.tabs.removeTab(index)
+            page.hide()
+            page.setParent(None)
+            page.deleteLater()
+
+        if controller is not None:
+            controller.deleteLater()
+
+        self.workflow_page = None
+        self.workflow_stage_pages = []
+        if self.tabs.indexOf(self.entry_page) >= 0:
+            self.tabs.setCurrentWidget(self.entry_page)
+
     def _start_program_workflow(self, program_id: int) -> None:
         """Show the saved program workflow as the next page inside the main window."""
         program = next(
@@ -567,17 +594,8 @@ class MainWindow(QMainWindow):
             return
 
         try:
-            # Remove the previous program's stage tabs, while keeping the
-            # entry, saved-programs, and reports tabs in their fixed order.
-            for old_stage in getattr(self, "workflow_stage_pages", []):
-                old_index = self.tabs.indexOf(old_stage)
-                if old_index >= 0:
-                    self.tabs.removeTab(old_index)
-                old_stage.setParent(None)
-                old_stage.deleteLater()
-            old_controller = getattr(self, "workflow_page", None)
-            if old_controller is not None:
-                old_controller.deleteLater()
+            # Always discard the previous workflow before creating a new one.
+            self._close_active_workflow()
 
             controller = ProgramWorkflowDialog(self.store, program_id, self)
             decorate_window(controller)
@@ -629,6 +647,10 @@ class MainWindow(QMainWindow):
         )
         if answer != QMessageBox.StandardButton.Yes:
             return
+
+        # A new registration starts with a clean workspace: close all three
+        # stage tabs from the previous registration before clearing the form.
+        self._close_active_workflow()
 
         self.code_input.setText("000")
         self.visitor_input.clear()
