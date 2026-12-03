@@ -236,6 +236,29 @@ class MainWindow(QMainWindow):
         self.inspection_type_input.setCurrentText("")
         self.inspection_type_input.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
 
+        # Build the program form before placing it in the page layout.
+        form.addRow("کد برنامه:", self.code_input)
+        form.addRow("یگان بازدیدکننده:", self.visitor_input)
+        form.addRow("یگان بازدیدشونده:", self.visited_input)
+        form.addRow("تاریخ شروع:", self.start_date_input)
+        form.addRow("تاریخ پایان:", self.end_date_input)
+        form.addRow("نوع برنامه:", self.program_type_input)
+        form.addRow("نوع بازدید / بازرسی:", self.inspection_type_input)
+
+        # The step-selection panel must exist before it is added to the layout.
+        self.step_selection_box = QGroupBox("بخش‌هایی که ایجنت باید ثبت کند")
+        step_selection_layout = QVBoxLayout()
+        step_selection_layout.setContentsMargins(8, 10, 8, 8)
+        step_selection_layout.setSpacing(5)
+        self.step_selection_checks: dict[str, QCheckBox] = {}
+        for step_key, step_title in WORKFLOW_STEPS:
+            check = QCheckBox(step_title)
+            check.setChecked(step_key not in {"commendations", "discipline"})
+            self.step_selection_checks[step_key] = check
+            step_selection_layout.addWidget(check)
+        self.step_selection_box.setLayout(step_selection_layout)
+        self.step_selection_box.setMaximumWidth(260)
+
         self.pending_source_files: dict[str, Path | None] = {
             "review": None, "agreement": None, "report": None,
         }
