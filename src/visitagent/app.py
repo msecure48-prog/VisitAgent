@@ -537,7 +537,7 @@ class MainWindow(QMainWindow):
         )
 
     def _close_tab(self, index: int) -> None:
-        """Close a tab while keeping workflow pages owned by their controller."""
+        """Close a workflow tab only after clearing its own saved data."""
         if index < 0 or index >= self.tabs.count():
             return
         page = self.tabs.widget(index)
@@ -547,14 +547,37 @@ class MainWindow(QMainWindow):
             getattr(self, "reports_page", None),
         ):
             return
+
+        controller = getattr(self, "workflow_page", None)
+        if page not in getattr(self, "workflow_stage_pages", []) or controller is None:
+            return
+
+        stage_key = str(page.property("workflowStageKey") or "")
+        stage_title = self.tabs.tabText(index)
+        answer = QMessageBox.question(
+            self,
+            "بستن و پاک‌سازی مرحله",
+            f"با بستن «{stage_title}»، اطلاعات ذخیره‌شده همین مرحله پاک می‌شود.\n"
+            "اطلاعات مراحل دیگر دست‌نخورده باقی می‌ماند. ادامه می‌دهید؟",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+
+        try:
+            controller.clear_stage_data(stage_key)
+        except Exception as exc:
+            QMessageBox.critical(
+                self, "پاک‌سازی مرحله ناموفق",
+                f"تب بسته نشد و اطلاعات پاک نشد.\n{type(exc).__name__}: {exc}",
+            )
+            return
+
         self.tabs.removeTab(index)
-        if page is not None and page in getattr(self, "workflow_stage_pages", []):
-            # Explicitly transfer ownership to the controller. This prevents
-            # Qt's internal tab stack from retaining a stale parent after close.
-            controller = getattr(self, "workflow_page", None)
-            if controller is not None:
-                page.hide()
-                page.setParent(controller)
+        page.hide()
+        page.setParent(controller)
+        QApplication.processEvents()
 
     def _close_active_workflow(self) -> None:
         """Remove every stage tab belonging to the previous program."""
@@ -594,26 +617,45 @@ class MainWindow(QMainWindow):
             return
 
         try:
-            # Always discard the previous workflow before creating a new one.
+            # Replace the previous view, then register every workflow page in
+            # the same tab widget. Navigation no longer moves widgets between
+            # two competing QTabWidgets.
             self._close_active_workflow()
 
             controller = ProgramWorkflowDialog(self.store, program_id, self)
             decorate_window(controller)
             self.workflow_page = controller
             self.workflow_stage_pages = []
-            # At first, expose only stage two. Later stages remain inside the
-            # controller until the user explicitly presses the relevant Continue button.
-            stage_page = controller.stage_two_page
-            inner_index = controller.workflow_tabs.indexOf(stage_page)
-            if inner_index >= 0:
-                controller.workflow_tabs.removeTab(inner_index)
-            stage_page.setParent(None)
-            self.tabs.insertTab(1, stage_page, "مرحله اول")
-            self.tabs.tabBar().setTabData(self.tabs.indexOf(stage_page), "workflow-stage")
-            self._install_tab_close_button(self.tabs.indexOf(stage_page))
-            self.workflow_stage_pages.append(stage_page)
             controller.main_tabs = self.tabs
+            controller.main_stage_pages = []
+
+            stage_specs = [
+                (controller.stage_two_page, "مرحله اول", "stage_one"),
+            ]
+            if controller.review_stage_page is not None:
+                stage_specs.append(
+                    (controller.review_stage_page, "مرحله دوم", "stage_two")
+                )
+            stage_specs.append(
+                (controller.status_page, "مرحله سوم-اجرا", "stage_three")
+            )
+
+            for offset, (page, title, stage_key) in enumerate(stage_specs):
+                inner_index = controller.workflow_tabs.indexOf(page)
+                if inner_index >= 0:
+                    controller.workflow_tabs.removeTab(inner_index)
+                page.setParent(None)
+                page.setProperty("workflowStageKey", stage_key)
+                tab_index = self.tabs.insertTab(1 + offset, page, title)
+                self.tabs.tabBar().setTabData(tab_index, "workflow-stage")
+                self._install_tab_close_button(tab_index)
+                self.workflow_stage_pages.append(page)
+                controller.main_stage_pages.append(page)
+
+            # The first stage is visible immediately. Every Continue button
+            # switches directly to an already-created main-window tab.
             self.tabs.setCurrentWidget(controller.stage_two_page)
+            QApplication.processEvents()
         except Exception as exc:
             QMessageBox.critical(
                 self, "پرونده ذخیره شد؛ بازکردن مرحله بعد ناموفق بود",
@@ -1074,79 +1116,120 @@ class ProgramWorkflowDialog(QWidget):
         self.refresh()
         decorate_window(self)
 
+    def clear_stage_data(self, stage_key: str) -> None:
+        """Clear only the data and widgets belonging to the closed stage tab."""
+        self.store.clear_workflow_stage_data(self.program_id, stage_key)
+
+        if stage_key == "stage_one":
+            # Suppress autosave signals while restoring the first stage defaults.
+            for widget in (
+                self.travel_mode_input,
+                self.supervision_days_input,
+                self.distance_input,
+            ):
+                widget.blockSignals(True)
+            self.travel_mode_input.setCurrentText("زمینی")
+            self.supervision_days_input.setValue(0)
+            self.distance_input.setValue(0)
+            for widget in (
+                self.travel_mode_input,
+                self.supervision_days_input,
+                self.distance_input,
+            ):
+                widget.blockSignals(False)
+            self.group_code_input.clear()
+            self.commendation_code_input.clear()
+            self.discipline_code_input.clear()
+
+        elif stage_key == "stage_two":
+            self.review_target_code.clear()
+            program = self.store.get_program(self.program_id)
+            end_date = str(program["end_date"] or "") if program else ""
+            self.review_date_input.setText(
+                end_date.translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
+            )
+            self.review_target_combo.blockSignals(True)
+            self.review_target_combo.clear()
+            self.review_target_combo.blockSignals(False)
+            self.review_items_table.setRowCount(0)
+
+        elif stage_key == "stage_three":
+            self._reset_status_page()
+        else:
+            raise ValueError(f"Unknown workflow stage: {stage_key}")
+
+        self.refresh()
+
     def continue_from_stage_two(self) -> None:
-        """Skip the review tab entirely when it was not selected or is not required."""
+        """Open the next stage directly in the main window."""
         if self.review_stage_enabled and self.review_stage_page is not None:
             self.open_review_final_window()
         else:
             self.open_status_window()
 
     def _show_workflow_stage(self, page: QWidget, title: str) -> None:
-        """Reinsert a workflow page if its tab was closed, then activate it."""
+        """Ensure the requested stage tab exists, then make it the visible tab."""
         main_tabs = getattr(self, "main_tabs", None)
         if main_tabs is None:
-            self.workflow_tabs.setCurrentWidget(page)
+            inner_index = self.workflow_tabs.indexOf(page)
+            if inner_index >= 0:
+                self.workflow_tabs.setCurrentIndex(inner_index)
             return
 
         if main_tabs.indexOf(page) < 0:
-            # Remove it from either possible owner before inserting it again.
             inner_index = self.workflow_tabs.indexOf(page)
             if inner_index >= 0:
                 self.workflow_tabs.removeTab(inner_index)
             page.hide()
             page.setParent(None)
-            stage_two_index = main_tabs.indexOf(self.stage_two_page)
-            if stage_two_index < 0:
-                # The entry stage itself was closed; reopen the saved program
-                # through the saved-programs page to rebuild the whole workflow.
-                QMessageBox.information(
-                    self, "مرحله بسته شده است",
-                    "تب مرحله دوم نیز بسته شده است. پرونده را از بخش «برنامه‌های ذخیره‌شده» دوباره باز کنید.",
-                )
-                return
-            if page is self.review_stage_page:
-                insert_at = stage_two_index + 1
-            else:
-                review_index = (
-                    main_tabs.indexOf(self.review_stage_page)
-                    if self.review_stage_page is not None else -1
-                )
-                insert_at = review_index + 1 if review_index >= 0 else stage_two_index + 1
-            main_tabs.insertTab(insert_at, page, title)
-            main_tabs.tabBar().setTabData(main_tabs.indexOf(page), "workflow-stage")
-            if page not in getattr(self, "main_stage_pages", []):
-                if not hasattr(self, "main_stage_pages"):
-                    self.main_stage_pages = []
-                self.main_stage_pages.append(page)
-            self._install_tab_close_button(main_tabs.indexOf(page))
 
-        # Activate the actual page widget (not only its tab label) and flush
-        # the Qt event queue so the user sees the next stage immediately.
-        target_index = main_tabs.indexOf(page)
-        if target_index >= 0:
+            # Restore the original order when a previously closed stage is reopened.
+            if page is self.review_stage_page:
+                previous_page = self.stage_two_page
+            else:
+                previous_page = (
+                    self.review_stage_page
+                    if self.review_stage_page is not None
+                    and main_tabs.indexOf(self.review_stage_page) >= 0
+                    else self.stage_two_page
+                )
+            previous_index = main_tabs.indexOf(previous_page)
+            insert_at = previous_index + 1 if previous_index >= 0 else 1
+
+            tab_index = main_tabs.insertTab(insert_at, page, title)
+            main_tabs.tabBar().setTabData(tab_index, "workflow-stage")
+            stage_key = (
+                "stage_two" if page is self.review_stage_page
+                else "stage_three" if page is self.status_page
+                else "stage_one"
+            )
+            page.setProperty("workflowStageKey", stage_key)
+            if page not in getattr(self, "main_stage_pages", []):
+                self.main_stage_pages.append(page)
+            main_window = self.parent()
+            if main_window is not None and hasattr(main_window, "_install_tab_close_button"):
+                main_window._install_tab_close_button(tab_index)
+
+        # The target page is already in the main QTabWidget; select it directly.
+        if main_tabs.indexOf(page) >= 0:
             main_tabs.setCurrentWidget(page)
-            page.setVisible(True)
-            main_tabs.widget(target_index).setFocus()
-            main_tabs.widget(target_index).updateGeometry()
+            page.show()
+            page.setFocus()
+            page.updateGeometry()
             main_tabs.update()
             QApplication.processEvents()
-        else:
-            # Defensive fallback: if the page could not be transferred to the
-            # main tab widget, keep navigation working inside the workflow tabs.
-            inner_index = self.workflow_tabs.indexOf(page)
-            if inner_index >= 0:
-                self.workflow_tabs.setCurrentIndex(inner_index)
-                QApplication.processEvents()
-
 
     def open_review_final_window(self) -> None:
-        """Navigate first; a local refresh error must never block tab switching."""
+        """Show the review tab as soon as the user requests the next stage."""
         if self.review_stage_page is None:
             self.open_status_window()
             return
         self._show_workflow_stage(self.review_stage_page, "مرحله دوم")
         try:
             self.refresh()
+            # Refreshing widgets must not steal the active tab from the user.
+            self.main_tabs.setCurrentWidget(self.review_stage_page)
+            QApplication.processEvents()
         except Exception as exc:
             QMessageBox.warning(
                 self.review_stage_page,
@@ -1155,11 +1238,21 @@ class ProgramWorkflowDialog(QWidget):
                 f"جزئیات: {type(exc).__name__}: {exc}",
             )
 
+    def _reset_status_page(self) -> None:
+        """Return the final-stage UI to its untouched initial state."""
+        self.submission_progress_table.hide()
+        self._reset_submission_progress_table()
+        self.final_run_button.setEnabled(True)
+        self.final_run_button.setToolTip("")
+
     def open_status_window(self) -> None:
-        """Navigate first; a local refresh error must never block tab switching."""
+        """Open a clean final-stage page and display it immediately."""
+        self._reset_status_page()
         self._show_workflow_stage(self.status_page, "مرحله سوم-اجرا")
         try:
             self.refresh()
+            self.main_tabs.setCurrentWidget(self.status_page)
+            QApplication.processEvents()
         except Exception as exc:
             QMessageBox.warning(
                 self.status_page,
@@ -1714,8 +1807,12 @@ class ProgramWorkflowDialog(QWidget):
         )
 
     def _load_initial_agreements(self) -> None:
-        """Import agreement descriptions from the source file once, when the list is empty."""
+        """Import agreement descriptions once unless the user cleared this stage."""
         if self.store.list_agreements(self.program_id):
+            return
+        steps = {row["step_key"]: row for row in self.store.list_steps(self.program_id)}
+        agreement_step = steps.get("agreements")
+        if agreement_step and agreement_step["details"] == "__VISITAGENT_STAGE_CLEARED__":
             return
         saved_files = self.store.list_source_files(self.program_id, "agreement")
         if not saved_files:
