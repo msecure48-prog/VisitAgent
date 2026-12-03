@@ -148,7 +148,7 @@ class JalaliReportDateEdit(QLineEdit):
         calendar.setHorizontalHeaderFormat(QCalendarWidget.HorizontalHeaderFormat.ShortDayNames)
         calendar.setDateEditEnabled(False)
         current = QDate.currentDate()
-        match = re.fullmatch(r"(\\d{4})/(\\d{1,2})/(\\d{1,2})", self.text())
+        match = re.fullmatch(r"(\d{4})/(\d{1,2})/(\d{1,2})", self.text())
         if match:
             parsed = jalali.dateFromParts(
                 int(match.group(1)), int(match.group(2)), int(match.group(3))
