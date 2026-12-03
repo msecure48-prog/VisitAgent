@@ -1331,6 +1331,17 @@ class ProgramWorkflowDialog(QWidget):
         to_final_button.clicked.connect(self.open_status_window)
         review_actions.addWidget(to_final_button)
         review_actions.addStretch(1)
+        average_score_label = QLabel("نمره میانگین: 100")
+        average_score_label.setObjectName("averageScoreLabel")
+        average_score_label.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
+        average_score_label.setStyleSheet(
+            "QLabel#averageScoreLabel { color:#1D4ED8; background:#EFF6FF; "
+            "border:1px solid #BFDBFE; border-radius:8px; padding:8px 16px; "
+            "font-size:14px; font-weight:700; }"
+        )
+        review_actions.addWidget(average_score_label)
         review_layout.addLayout(review_actions)
         self.review_box.setLayout(review_layout)
 
