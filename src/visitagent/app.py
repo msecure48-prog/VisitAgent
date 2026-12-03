@@ -794,7 +794,7 @@ class ProgramWorkflowDialog(QWidget):
         self.submission_progress_table.hide()
         self._reset_submission_progress_table()
         status_layout.addWidget(self.submission_progress_table)
-        organization_box = QGroupBox("۱. سازماندهی")
+        organization_box = QGroupBox("سازماندهی .۱")
         self.organization_box = organization_box
         organization_row = QHBoxLayout()
         organization_row.setSpacing(14)
@@ -838,7 +838,7 @@ class ProgramWorkflowDialog(QWidget):
 
         organization_box.setLayout(organization_row)
 
-        self.review_box = QGroupBox("۳. بازبینه")
+        self.review_box = QGroupBox("بازبینه .۳")
         review_layout = QVBoxLayout()
         target_form = QFormLayout()
         self.review_target_code = QLineEdit()
@@ -883,7 +883,7 @@ class ProgramWorkflowDialog(QWidget):
         review_layout.addLayout(review_actions)
         self.review_box.setLayout(review_layout)
 
-        self.agreements_box = QGroupBox("۴. توافقات")
+        self.agreements_box = QGroupBox("توافقات .۴")
         agreements_layout = QVBoxLayout()
         self.agreements_table = QTableWidget(0, 3)
         self.agreements_table.setHorizontalHeaderLabels(["متن توافق", "وضعیت پیگیری", "حذف"])
@@ -900,13 +900,13 @@ class ProgramWorkflowDialog(QWidget):
         self.agreements_box.setLayout(agreements_layout)
 
         self.commendations_box = self._build_personnel_action_box(
-            "۳. تشویقات — ماده ۱۱۳", "commendation", 113
+            "تشویقات .۳ — ماده ۱۱۳", "commendation", 113
         )
         self.discipline_box = self._build_personnel_action_box(
-            "۴. تنبیهات — ماده ۱۱۶", "discipline", 116
+            "تنبیهات .۴ — ماده ۱۱۶", "discipline", 116
         )
 
-        self.personnel_box = QGroupBox("۲. گروه")
+        self.personnel_box = QGroupBox("گروه .۲")
         personnel_layout = QVBoxLayout()
         personnel_entry = QHBoxLayout()
         self.group_code_input = QLineEdit()
