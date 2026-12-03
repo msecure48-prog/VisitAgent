@@ -6,8 +6,9 @@ import re
 import shutil
 import sys
 from pathlib import Path
+from datetime import datetime
 
-from PySide6.QtCore import QCalendar, QDate, QLocale, QRegularExpression, Qt
+from PySide6.QtCore import QCalendar, QDate, QLocale, QRegularExpression, QTimer, Qt
 from PySide6.QtGui import QAction, QTextCharFormat, QColor, QBrush, QPalette, QPainter, QRegularExpressionValidator
 from PySide6.QtWidgets import (
     QApplication,
@@ -295,6 +296,73 @@ class MainWindow(QMainWindow):
 
         heading = QLabel("دستیار هوشمند بصیر")
         heading.setObjectName("appTitle")
+        # Preserve the title bar's original calculated height before adding metadata.
+        heading_height = heading.sizeHint().height()
+        heading.setText("")
+        header_layout = QHBoxLayout(heading)
+        header_layout.setContentsMargins(0, 0, 0, 0)
+        header_layout.setSpacing(12)
+
+        self.header_title_label = QLabel("دستیار هوشمند بصیر")
+        self.header_time_label = QLabel()
+        self.header_date_label = QLabel()
+        self.header_weekday_label = QLabel()
+        self.header_connection_dot = QLabel("●")
+        self.header_connection_label = QLabel("اتصال سامانه: قطع")
+        header_labels = (
+            self.header_title_label,
+            self.header_time_label,
+            self.header_date_label,
+            self.header_weekday_label,
+            self.header_connection_label,
+        )
+        for label in header_labels:
+            label.setStyleSheet(
+                "color:#FFFFFF; background:transparent; padding:0px; font-weight:800;"
+            )
+            label.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignCenter)
+        self.header_title_label.setStyleSheet(
+            "color:#FFFFFF; background:transparent; padding:0px; font-size:15pt; font-weight:800;"
+        )
+        self.header_time_label.setStyleSheet(
+            "color:#FFFFFF; background:transparent; padding:0px; font-size:10pt; font-weight:800;"
+        )
+        self.header_date_label.setStyleSheet(
+            "color:#FFFFFF; background:transparent; padding:0px; font-size:10pt; font-weight:800;"
+        )
+        self.header_weekday_label.setStyleSheet(
+            "color:#FFFFFF; background:transparent; padding:0px; font-size:10pt; font-weight:800;"
+        )
+        self.header_connection_label.setStyleSheet(
+            "color:#FFFFFF; background:transparent; padding:0px; font-size:9pt; font-weight:800;"
+        )
+        self.header_connection_dot.setStyleSheet(
+            "color:#DC2626; background:transparent; padding:0px; font-size:14pt; font-weight:900;"
+        )
+        self.header_connection_dot.setFixedWidth(18)
+
+        header_layout.addWidget(self.header_title_label)
+        header_layout.addStretch(1)
+        header_layout.addWidget(self.header_time_label)
+        header_layout.addWidget(self.header_date_label)
+        header_layout.addWidget(self.header_weekday_label)
+        header_layout.addWidget(self.header_connection_label)
+        header_layout.addWidget(self.header_connection_dot)
+        if heading_height > 0:
+            heading.setFixedHeight(heading_height)
+
+        self.intranet_connection_verified = False
+        self._refresh_header_clock()
+        self.clock_timer = QTimer(self)
+        self.clock_timer.setInterval(1000)
+        self.clock_timer.timeout.connect(self._refresh_header_clock)
+        self.clock_timer.start()
+
+        self.intranet_monitor_timer = QTimer(self)
+        self.intranet_monitor_timer.setInterval(5000)
+        self.intranet_monitor_timer.timeout.connect(self._check_intranet_connection)
+        self.intranet_monitor_timer.start()
+
         self.tabs = QTabWidget()
         self.tabs.setTabBar(WorkflowTabBar())
         self.tabs.setTabsClosable(True)
@@ -616,9 +684,75 @@ class MainWindow(QMainWindow):
         page.setLayout(page_layout)
         return page
 
+    @staticmethod
+    def _gregorian_to_jalali(year: int, month: int, day: int) -> tuple[int, int, int]:
+        """Convert a Gregorian date to the Solar Hijri calendar."""
+        g_month_days = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+        gy = year - 1600
+        gm = month - 1
+        gd = day - 1
+        gregorian_leap = (
+            year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)
+        )
+        days = (
+            365 * gy
+            + (gy + 3) // 4
+            - (gy + 99) // 100
+            + (gy + 399) // 400
+        )
+        days += sum(g_month_days[:gm]) + gd
+        if gm > 1 and gregorian_leap:
+            days += 1
+
+        days += 79
+        jy = 979 + 33 * (days // 12053)
+        days %= 12053
+        jy += 4 * (days // 1461)
+        days %= 1461
+        if days > 365:
+            jy += (days - 1) // 365
+            days = (days - 1) % 365
+
+        if days < 186:
+            jm = 1 + days // 31
+            jd = 1 + days % 31
+        else:
+            jm = 7 + (days - 186) // 30
+            jd = 1 + (days - 186) % 30
+        return jy, jm, jd
+
+    def _refresh_header_clock(self) -> None:
+        now = datetime.now()
+        jalali_year, jalali_month, jalali_day = self._gregorian_to_jalali(
+            now.year, now.month, now.day
+        )
+        weekdays = {
+            0: "دوشنبه",
+            1: "سه‌شنبه",
+            2: "چهارشنبه",
+            3: "پنجشنبه",
+            4: "جمعه",
+            5: "شنبه",
+            6: "یکشنبه",
+        }
+        digits = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
+        self.header_time_label.setText(
+            "ساعت " + now.strftime("%H:%M:%S").translate(digits)
+        )
+        self.header_date_label.setText(
+            f"تاریخ {jalali_year:04d}/{jalali_month:02d}/{jalali_day:02d}".translate(digits)
+        )
+        self.header_weekday_label.setText(weekdays[now.weekday()])
+
+    def _check_intranet_connection(self) -> None:
+        """Refresh the lamp every five seconds from the verified session state."""
+        # This remains false until the real intranet login/session check is connected.
+        self._set_intranet_connection_state(self.intranet_connection_verified)
+
     def _attempt_intranet_connection(self) -> None:
-        # Keep the indicator honest until login, CAPTCHA retrieval, and session
-        # validation are implemented against the office intranet.
+        # Never mark the portal green before a real login/session is verified.
+        self.intranet_connection_verified = False
+        self._set_intranet_connection_state(False)
         QMessageBox.information(
             self,
             "اتصال به سامانه",
@@ -627,17 +761,26 @@ class MainWindow(QMainWindow):
         )
 
     def _set_intranet_connection_state(self, connected: bool) -> None:
-        """Show a green check only after a real connection has been verified."""
+        """Synchronize the card label and the header's green/red connection lamp."""
+        self.intranet_connection_verified = bool(connected)
         if connected:
             self.intranet_connection_status.setText("✓ متصل شد")
             self.intranet_connection_status.setStyleSheet(
                 "color: #15803D; font-weight: 800;"
             )
+            self.header_connection_dot.setStyleSheet(
+                "color:#22C55E; background:transparent; padding:0px; font-size:14pt; font-weight:900;"
+            )
+            self.header_connection_label.setText("اتصال سامانه: وصل")
         else:
             self.intranet_connection_status.setText("● متصل نیست")
             self.intranet_connection_status.setStyleSheet(
                 "color: #6B21A8; font-weight: 700;"
             )
+            self.header_connection_dot.setStyleSheet(
+                "color:#EF4444; background:transparent; padding:0px; font-size:14pt; font-weight:900;"
+            )
+            self.header_connection_label.setText("اتصال سامانه: قطع")
 
     def _build_list_tab(self) -> QWidget:
         page = QWidget()
