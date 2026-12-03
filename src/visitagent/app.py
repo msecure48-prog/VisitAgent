@@ -118,7 +118,9 @@ class RightAlignedItemDelegate(QStyledItemDelegate):
     def initStyleOption(self, option: QStyleOptionViewItem, index) -> None:
         super().initStyleOption(option, index)
         option.displayAlignment = (
-            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+            Qt.AlignmentFlag.AlignRight
+            | Qt.AlignmentFlag.AlignAbsolute
+            | Qt.AlignmentFlag.AlignVCenter
         )
         option.direction = Qt.LayoutDirection.RightToLeft
 
@@ -1177,6 +1179,10 @@ class ProgramWorkflowDialog(QWidget):
             ("گزارش", "report"),
         ]
         self.submission_overview_table = QTableWidget(len(self.submission_step_names), 3)
+        self.submission_overview_table.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        self.submission_overview_table.horizontalHeader().setLayoutDirection(
+            Qt.LayoutDirection.RightToLeft
+        )
         self.submission_overview_table.setItemDelegateForColumn(
             2, RightAlignedItemDelegate(self.submission_overview_table)
         )
@@ -1199,7 +1205,11 @@ class ProgramWorkflowDialog(QWidget):
             number_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             title_item = QTableWidgetItem(title)
             detail_item = QTableWidgetItem("در انتظار ثبت اطلاعات")
-            detail_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            detail_item.setTextAlignment(
+                Qt.AlignmentFlag.AlignRight
+                | Qt.AlignmentFlag.AlignAbsolute
+                | Qt.AlignmentFlag.AlignVCenter
+            )
             self.submission_overview_table.setItem(row, 0, number_item)
             self.submission_overview_table.setItem(row, 1, title_item)
             self.submission_overview_table.setItem(row, 2, detail_item)
@@ -2351,7 +2361,9 @@ class ProgramWorkflowDialog(QWidget):
             else:
                 detail_item.setText(summaries.get(key, "اطلاعاتی ثبت نشده است."))
             detail_item.setTextAlignment(
-                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+                Qt.AlignmentFlag.AlignRight
+                | Qt.AlignmentFlag.AlignAbsolute
+                | Qt.AlignmentFlag.AlignVCenter
             )
 
     def refresh(self) -> None:
