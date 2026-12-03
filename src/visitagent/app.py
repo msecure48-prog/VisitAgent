@@ -767,13 +767,14 @@ class ProgramWorkflowDialog(QWidget):
 
         self.agreements_box = QGroupBox("۴. توافقات")
         agreements_layout = QVBoxLayout()
-        self.agreements_table = QTableWidget(0, 2)
-        self.agreements_table.setHorizontalHeaderLabels(["متن توافق", "وضعیت پیگیری"])
+        self.agreements_table = QTableWidget(0, 3)
+        self.agreements_table.setHorizontalHeaderLabels(["متن توافق", "وضعیت پیگیری", "حذف"])
         self.agreements_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.agreements_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.agreements_table.horizontalHeader().setStretchLastSection(True)
-        self.agreements_table.setColumnWidth(0, 620)
-        self.agreements_table.setColumnWidth(1, 150)
+        self.agreements_table.horizontalHeader().setStretchLastSection(False)
+        self.agreements_table.setColumnWidth(0, 570)
+        self.agreements_table.setColumnWidth(1, 105)
+        self.agreements_table.setColumnWidth(2, 76)
         agreements_layout.addWidget(self.agreements_table)
         agreements_note = QLabel("متن هر توافق از فایل انتخاب‌شده در صفحه اول وارد می‌شود. متن و وضعیت پیگیری را مستقیماً در همین جدول ویرایش کنید.")
         agreements_note.setWordWrap(True)
@@ -1324,8 +1325,15 @@ class ProgramWorkflowDialog(QWidget):
                 lambda _index, aid=agreement_id, field=description, status=follow_up:
                     self._save_agreement_row(aid, field, status)
             )
+            delete_button = QPushButton("حذف")
+            delete_button.setObjectName("dangerActionButton")
+            delete_button.setFixedWidth(64)
+            delete_button.clicked.connect(
+                lambda _checked=False, aid=agreement_id: self.delete_agreement_by_id(aid)
+            )
             self.agreements_table.setCellWidget(index, 0, description)
             self.agreements_table.setCellWidget(index, 1, follow_up)
+            self.agreements_table.setCellWidget(index, 2, delete_button)
             self.agreements_table.setRowHeight(index, 42)
 
     def _save_agreement_row(self, agreement_id: int, description_field, status_combo) -> None:
@@ -1346,6 +1354,16 @@ class ProgramWorkflowDialog(QWidget):
             QMessageBox.warning(self, "ذخیره توافق ناموفق", str(exc))
             description_field.setText(existing["description"])
             return
+
+    def delete_agreement_by_id(self, agreement_id: int) -> None:
+        answer = QMessageBox.question(
+            self, "تأیید حذف", "این توافق از پرونده حذف شود؟",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer == QMessageBox.StandardButton.Yes:
+            self.store.delete_agreement(agreement_id)
+            self.refresh_agreements()
 
     def selected_agreement_id(self) -> int | None:
         row = self.agreements_table.currentRow()
