@@ -383,6 +383,71 @@ class MainWindow(QMainWindow):
 
 
 
+    def select_initial_report_files(self) -> None:
+        """Select report attachments on the first program-entry screen."""
+        patterns = " ".join(f"*{extension}" for extension in sorted(REPORT_FILE_EXTENSIONS))
+        file_filter = f"فایل‌های گزارش ({patterns})"
+        selected, _ = QFileDialog.getOpenFileNames(
+            self, "انتخاب فایل‌های گزارش برنامه", "", file_filter
+        )
+        if not selected:
+            return
+        allowed = REPORT_FILE_EXTENSIONS
+        added = 0
+        for item in selected:
+            path = Path(item)
+            if path.suffix.lower() in allowed and path not in self.pending_report_paths:
+                self.pending_report_paths.append(path)
+                self.initial_reports_list.addItem(path.name)
+                added += 1
+        if added == 0:
+            QMessageBox.information(self, "فایلی اضافه نشد", "فایل جدید و پشتیبانی‌شده‌ای انتخاب نشد.")
+
+    def remove_initial_report_file(self) -> None:
+        row = self.initial_reports_list.currentRow()
+        if row < 0:
+            QMessageBox.information(self, "انتخاب فایل", "ابتدا یک فایل را از فهرست انتخاب کنید.")
+            return
+        self.initial_reports_list.takeItem(row)
+        self.pending_report_paths.pop(row)
+
+    def _store_initial_report_files(self, program_id: int) -> list[str]:
+        """Copy selected report files into the new program without parsing their contents."""
+        failures: list[str] = []
+        failed_paths: list[Path] = []
+        for source in self.pending_report_paths:
+            try:
+                digest = sha256_file(source)
+                report_dir = self.store.database_path.parent / "Programs" / str(program_id) / "Reports"
+                stored = report_dir / f"{digest[:16]}_{source.name}"
+                copy_report_file(source, stored, expected_sha256=digest)
+                file_id = self.store.add_source_file(
+                    program_id, source.name, str(stored), "report", digest
+                )
+                registered = next(
+                    row for row in self.store.list_source_files(program_id, "report")
+                    if row["id"] == file_id
+                )
+                registered_path = Path(registered["stored_path"])
+                if registered_path.resolve() != stored.resolve() and stored.exists():
+                    stored.unlink()
+            except (OSError, ValueError, StopIteration) as exc:
+                failures.append(f"{source.name}: {exc}")
+                failed_paths.append(source)
+        self.pending_report_paths = failed_paths
+        self.initial_reports_list.clear()
+        for failed_path in failed_paths:
+            self.initial_reports_list.addItem(failed_path.name)
+        if (
+            self.store.list_source_files(program_id, "report")
+            and self.store.get_step_preferences(program_id).get("report", True)
+        ):
+            self.store.update_step(
+                program_id, "report", "in_progress",
+                "فایل(های) گزارش از صفحه اول دریافت و در پرونده محلی ذخیره شد(ند)؛ بارگذاری در سامانه هنوز انجام نشده است.",
+            )
+        return failures
+
 class ProgramWorkflowDialog(QDialog):
     """Local program file with resumable step status and group personnel."""
 
@@ -1078,71 +1143,6 @@ class ProgramWorkflowDialog(QDialog):
         if answer == QMessageBox.StandardButton.Yes:
             self.store.delete_agreement(agreement_id)
             self.refresh_agreements()
-
-    def select_initial_report_files(self) -> None:
-        """Select report attachments on the first program-entry screen."""
-        patterns = " ".join(f"*{extension}" for extension in sorted(REPORT_FILE_EXTENSIONS))
-        file_filter = f"فایل‌های گزارش ({patterns})"
-        selected, _ = QFileDialog.getOpenFileNames(
-            self, "انتخاب فایل‌های گزارش برنامه", "", file_filter
-        )
-        if not selected:
-            return
-        allowed = REPORT_FILE_EXTENSIONS
-        added = 0
-        for item in selected:
-            path = Path(item)
-            if path.suffix.lower() in allowed and path not in self.pending_report_paths:
-                self.pending_report_paths.append(path)
-                self.initial_reports_list.addItem(path.name)
-                added += 1
-        if added == 0:
-            QMessageBox.information(self, "فایلی اضافه نشد", "فایل جدید و پشتیبانی‌شده‌ای انتخاب نشد.")
-
-    def remove_initial_report_file(self) -> None:
-        row = self.initial_reports_list.currentRow()
-        if row < 0:
-            QMessageBox.information(self, "انتخاب فایل", "ابتدا یک فایل را از فهرست انتخاب کنید.")
-            return
-        self.initial_reports_list.takeItem(row)
-        self.pending_report_paths.pop(row)
-
-    def _store_initial_report_files(self, program_id: int) -> list[str]:
-        """Copy selected report files into the new program without parsing their contents."""
-        failures: list[str] = []
-        failed_paths: list[Path] = []
-        for source in self.pending_report_paths:
-            try:
-                digest = sha256_file(source)
-                report_dir = self.store.database_path.parent / "Programs" / str(program_id) / "Reports"
-                stored = report_dir / f"{digest[:16]}_{source.name}"
-                copy_report_file(source, stored, expected_sha256=digest)
-                file_id = self.store.add_source_file(
-                    program_id, source.name, str(stored), "report", digest
-                )
-                registered = next(
-                    row for row in self.store.list_source_files(program_id, "report")
-                    if row["id"] == file_id
-                )
-                registered_path = Path(registered["stored_path"])
-                if registered_path.resolve() != stored.resolve() and stored.exists():
-                    stored.unlink()
-            except (OSError, ValueError, StopIteration) as exc:
-                failures.append(f"{source.name}: {exc}")
-                failed_paths.append(source)
-        self.pending_report_paths = failed_paths
-        self.initial_reports_list.clear()
-        for failed_path in failed_paths:
-            self.initial_reports_list.addItem(failed_path.name)
-        if (
-            self.store.list_source_files(program_id, "report")
-            and self.store.get_step_preferences(program_id).get("report", True)
-        ):
-            self.store.update_step(
-                program_id, "report", "in_progress",
-                "فایل(های) گزارش از صفحه اول دریافت و در پرونده محلی ذخیره شد(ند)؛ بارگذاری در سامانه هنوز انجام نشده است.",
-            )
-        return failures
 
     def refresh_report_files(self) -> None:
         rows = self.store.list_source_files(self.program_id, "report")
