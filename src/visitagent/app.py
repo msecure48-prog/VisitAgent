@@ -1012,10 +1012,24 @@ class ReviewTargetDialog(QDialog):
         self.table.itemChanged.connect(self.on_item_changed)
         self.table.cellClicked.connect(self.edit_text_cell)
         root.addWidget(self.table, 1)
+        action_row = QHBoxLayout()
+        save_button = QPushButton("ثبت")
+        save_button.setObjectName("primaryActionButton")
+        save_button.clicked.connect(self.save_and_close)
         close_button = QPushButton("بستن")
-        close_button.clicked.connect(self.accept)
-        root.addWidget(close_button, alignment=Qt.AlignmentFlag.AlignLeft)
+        close_button.setObjectName("secondaryActionButton")
+        close_button.clicked.connect(self.reject)
+        action_row.addStretch(1)
+        action_row.addWidget(close_button)
+        action_row.addWidget(save_button)
+        root.addLayout(action_row)
         self.refresh_items()
+
+    def save_and_close(self) -> None:
+        # Checkbox changes are persisted immediately; table edits are persisted
+        # on each edit. Refresh once more before closing to keep the view current.
+        self.refresh_items()
+        self.accept()
 
     def choose_source(self) -> None:
         selected, _ = QFileDialog.getOpenFileName(
@@ -1282,30 +1296,47 @@ class ProgramWorkflowDialog(QWidget):
 
         self.review_box = QGroupBox("بازبینه .۳")
         review_layout = QVBoxLayout()
-        target_form = QFormLayout()
+        target_entry = QHBoxLayout()
+        target_entry.setSpacing(8)
+        code_column = QVBoxLayout()
+        code_column.addWidget(QLabel("کد / شماره بازبینه"))
         self.review_target_code = QLineEdit()
-        self.review_target_code.setPlaceholderText("کد یا شماره بازبینه")
-        program_record = self.store.get_program(self.program_id)
-        self.review_date_input = JalaliDateEdit(
-            program_record["end_date"] if program_record else ""
-        )
-        self.review_date_input.setReadOnly(True)
-        target_form.addRow("کد / شماره بازبینه:", self.review_target_code)
-        target_form.addRow("تاریخ بازبینه (تاریخ پایان برنامه):", self.review_date_input)
-        review_layout.addLayout(target_form)
+        self.review_target_code.setPlaceholderText("کد بازبینه")
+        code_column.addWidget(self.review_target_code)
+        date_column = QVBoxLayout()
+        date_column.addWidget(QLabel("تاریخ بازبینه"))
+        self.review_date_input = JalaliDateEdit()
+        date_column.addWidget(self.review_date_input)
+        file_column = QVBoxLayout()
+        file_column.addWidget(QLabel("فایل بازبینه (Word)"))
+        file_row = QHBoxLayout()
+        self.review_file_input = QLineEdit()
+        self.review_file_input.setReadOnly(True)
+        self.review_file_input.setPlaceholderText("فایل Word را انتخاب کنید")
+        choose_review_file = QPushButton("انتخاب فایل")
+        choose_review_file.setObjectName("secondaryActionButton")
+        choose_review_file.clicked.connect(self.choose_review_file)
+        file_row.addWidget(self.review_file_input, 1)
+        file_row.addWidget(choose_review_file)
+        file_column.addLayout(file_row)
+        target_entry.addLayout(code_column, 1)
+        target_entry.addLayout(date_column, 1)
+        target_entry.addLayout(file_column, 3)
+        review_layout.addLayout(target_entry)
         add_target = QPushButton("ثبت بازبینه")
+        add_target.setObjectName("primaryActionButton")
         add_target.clicked.connect(self.add_review_target)
         review_layout.addWidget(add_target, alignment=Qt.AlignmentFlag.AlignLeft)
-        self.review_targets_table = QTableWidget(0, 4)
+        self.review_targets_table = QTableWidget(0, 6)
         self.review_targets_table.setHorizontalHeaderLabels(
-            ["ردیف", "کد بازبینه", "تاریخ", "تعداد بندها"]
+            ["ردیف", "کد / شماره بازبینه", "تاریخ", "کل بندها", "بندهای فعال", "بندهای غیرفعال"]
         )
         self.review_targets_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.review_targets_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.review_targets_table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
         self.review_targets_table.horizontalHeader().setStretchLastSection(True)
-        self.review_targets_table.cellDoubleClicked.connect(self.open_review_target)
-        self.review_targets_table.setToolTip("برای بازکردن جدول جزئیات هر بازبینه، روی ردیف آن دوبار کلیک کنید.")
+        self.review_targets_table.cellClicked.connect(self.open_review_target)
+        self.review_targets_table.setToolTip("برای نمایش جزئیات، روی ردیف بازبینه کلیک کنید.")
         review_layout.addWidget(self.review_targets_table)
         review_actions = QHBoxLayout()
         to_final_button = QPushButton("ادامه به مرحله سوم-اجرا")
@@ -1859,13 +1890,22 @@ class ProgramWorkflowDialog(QWidget):
             return
         self.refresh()
 
+    def choose_review_file(self) -> None:
+        selected, _ = QFileDialog.getOpenFileName(
+            self, "انتخاب فایل Word بازبینه", "", "Word Document (*.docx)"
+        )
+        if selected:
+            self.review_file_input.setText(selected)
+
     def refresh_review_targets(self) -> None:
         targets = self.store.list_review_targets(self.program_id)
         self.review_targets_table.setRowCount(len(targets))
         for row_index, target in enumerate(targets):
+            items = self.store.list_review_items(int(target["id"]))
+            active = sum(1 for item in items if bool(item["enabled"]))
             values = (
                 row_index + 1, target["target_code"], target["review_date"],
-                target["item_count"],
+                len(items), active, len(items) - active,
             )
             for column, value in enumerate(values):
                 cell = QTableWidgetItem(str(value))
@@ -1875,24 +1915,51 @@ class ProgramWorkflowDialog(QWidget):
                 self.review_targets_table.setItem(row_index, column, cell)
 
     def add_review_target(self) -> None:
-        try:
-            target_id = self.store.add_review_target(
-                self.program_id, self.review_target_code.text(),
-                self.review_date_input.text(),
+        code = self.review_target_code.text().strip()
+        review_date = self.review_date_input.text().strip()
+        selected_file = self.review_file_input.text().strip()
+        if not code or not review_date or not selected_file:
+            QMessageBox.warning(
+                self, "اطلاعات ناقص",
+                "کد/شماره بازبینه، تاریخ بازبینه و فایل Word را تکمیل کنید.",
             )
+            return
+        source = Path(selected_file)
+        if not source.is_file() or source.suffix.lower() != ".docx":
+            QMessageBox.warning(self, "فایل نامعتبر", "فایل انتخاب‌شده باید یک فایل معتبر Word با پسوند .docx باشد.")
+            return
+        try:
+            imported = extract_review_items(source)
+            if not imported:
+                raise ValueError("هیچ بندی از جدول Word شناسایی نشد.")
+            target_id = self.store.add_review_target(
+                self.program_id, code, review_date,
+            )
+            digest = sha256_file(source)
+            target_dir = (
+                self.store.database_path.parent / "Programs" / str(self.program_id)
+                / "ReviewTargets" / str(target_id)
+            )
+            stored = target_dir / f"{digest[:16]}_{source.name}"
+            copy_report_file(source, stored, expected_sha256=digest)
+            self.store.set_review_target_source(target_id, str(stored))
+            self.store.replace_review_items(target_id, imported)
         except (OSError, ValueError) as exc:
             QMessageBox.warning(self, "ثبت بازبینه ناموفق", str(exc))
             return
         self.review_target_code.clear()
+        self.review_date_input.clear()
+        self.review_file_input.clear()
         self.refresh_review_targets()
         for row in range(self.review_targets_table.rowCount()):
             cell = self.review_targets_table.item(row, 1)
             if cell and cell.data(Qt.ItemDataRole.UserRole) == target_id:
                 self.review_targets_table.selectRow(row)
                 break
+        self._refresh_submission_overview()
         QMessageBox.information(
-            self, "بازبینه ایجاد شد",
-            "بازبینه مستقل ایجاد شد. برای انتخاب فایل Word و ورود بندها، روی ردیف آن دوبار کلیک کنید.",
+            self, "بازبینه ثبت شد",
+            f"بازبینه با {len(imported)} بند خوانده و در پرونده محلی ذخیره شد.",
         )
 
     def open_review_target(self, row: int, _column: int = 0) -> None:
