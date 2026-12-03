@@ -32,6 +32,10 @@ from PySide6.QtWidgets import (
     QSpinBox,
     QSizePolicy,
     QTabWidget,
+    QTabBar,
+    QStylePainter,
+    QStyleOptionTab,
+    QPalette,
     QStyle,
     QTableWidget,
     QTableWidgetItem,
@@ -47,6 +51,24 @@ from visitagent.storage import LocalStore, WORKFLOW_STEPS
 from visitagent.document_reader import extract_agreement_descriptions, extract_review_items
 from visitagent.reports import ReportDialog
 from visitagent.theme import apply_application_theme, decorate_window
+
+
+class WorkflowTabBar(QTabBar):
+    """Paint workflow-stage tabs with a warm yellow background."""
+
+    def paintEvent(self, event) -> None:
+        painter = QStylePainter(self)
+        for index in range(self.count()):
+            option = QStyleOptionTab()
+            self.initStyleOption(option, index)
+            if self.tabData(index) == "workflow-stage":
+                option.palette.setColor(QPalette.ColorRole.Button, QColor("#FDE68A"))
+                option.palette.setColor(QPalette.ColorRole.Window, QColor("#FDE68A"))
+                option.palette.setColor(QPalette.ColorRole.ButtonText, QColor("#713F12"))
+                option.palette.setColor(QPalette.ColorRole.WindowText, QColor("#713F12"))
+                if index == self.currentIndex():
+                    option.palette.setColor(QPalette.ColorRole.Highlight, QColor("#FACC15"))
+            painter.drawControl(QStyle.ControlElement.CE_TabBarTab, option)
 
 
 class JalaliDateEdit(QLineEdit):
@@ -160,6 +182,7 @@ class MainWindow(QMainWindow):
         heading = QLabel("عامل ثبت برنامه‌های بازدید و بازرسی")
         heading.setObjectName("appTitle")
         self.tabs = QTabWidget()
+        self.tabs.setTabBar(WorkflowTabBar())
         self.tabs.setTabsClosable(True)
         self.tabs.tabCloseRequested.connect(self._close_tab)
         self.entry_page = self._build_entry_tab()
@@ -549,6 +572,7 @@ class MainWindow(QMainWindow):
                 controller.workflow_tabs.removeTab(inner_index)
             stage_page.setParent(None)
             self.tabs.insertTab(1, stage_page, "مرحله اول")
+            self.tabs.tabBar().setTabData(self.tabs.indexOf(stage_page), "workflow-stage")
             self._install_tab_close_button(self.tabs.indexOf(stage_page))
             self.workflow_stage_pages.append(stage_page)
             controller.main_tabs = self.tabs
@@ -978,6 +1002,7 @@ class ProgramWorkflowDialog(QWidget):
                 )
                 insert_at = review_index + 1 if review_index >= 0 else stage_two_index + 1
             main_tabs.insertTab(insert_at, page, title)
+            main_tabs.tabBar().setTabData(main_tabs.indexOf(page), "workflow-stage")
             if page not in getattr(self, "main_stage_pages", []):
                 if not hasattr(self, "main_stage_pages"):
                     self.main_stage_pages = []
