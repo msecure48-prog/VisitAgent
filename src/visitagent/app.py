@@ -527,7 +527,7 @@ class MainWindow(QMainWindow):
         close_button.setToolTip("بستن این تب")
         close_button.setCursor(Qt.CursorShape.PointingHandCursor)
         close_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        close_button.setFixedSize(20, 20)
+        close_button.setFixedSize(14, 14)
         close_button.clicked.connect(
             lambda checked=False, target=page: self._close_tab(self.tabs.indexOf(target))
             if self.tabs.indexOf(target) >= 0 else None
