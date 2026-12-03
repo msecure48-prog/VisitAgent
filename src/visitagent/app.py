@@ -1368,7 +1368,7 @@ class ProgramWorkflowDialog(QWidget):
 
     def add_group_member(self) -> None:
         code, accepted = QInputDialog.getText(
-            self, "افزودن عضو گروه", "شماره پرسنلی را وارد کنید:"
+            self, "افزودن عضو گروه", "شماره پرسنلی را وارد کنید (دقیقاً ۹ رقم):"
         )
         if not accepted:
             return
