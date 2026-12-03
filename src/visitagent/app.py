@@ -261,9 +261,9 @@ class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle("دستیار هوشمند بصیر")
-        # Keep the window natively resizable and usable on smaller displays.
+        # Use one predictable application frame. The main window is fixed-size;
+        # long pages scroll internally instead of stretching controls when resized.
         self.setWindowFlags(self.windowFlags() | Qt.WindowType.Window)
-        self.setMinimumSize(640, 420)
         self.store = LocalStore(data_directory() / "visitagent.sqlite3")
 
         heading = QLabel("دستیار هوشمند بصیر")
@@ -316,12 +316,14 @@ class MainWindow(QMainWindow):
         screen = self.screen()
         if screen is not None:
             available = screen.availableGeometry()
-            target_width = min(1120, max(640, available.width() - 48))
-            target_height = min(760, max(420, available.height() - 48))
-            self.resize(target_width, target_height)
+            # Keep the same visual proportions across displays while leaving
+            # enough room for the Windows taskbar and window frame.
+            target_width = min(1180, max(640, available.width() - 40))
+            target_height = min(800, max(480, available.height() - 48))
+            self.setFixedSize(target_width, target_height)
             self.move(available.center() - self.rect().center())
         else:
-            self.resize(1000, 680)
+            self.setFixedSize(1120, 760)
         self.refresh_programs()
 
 
