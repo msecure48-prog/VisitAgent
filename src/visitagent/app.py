@@ -53,7 +53,20 @@ from visitagent.theme import apply_application_theme, decorate_window
 
 
 class WorkflowTabBar(QTabBar):
-    """Paint workflow-stage tabs with a warm yellow background."""
+    """Paint workflow-stage tabs uniformly with a warm yellow background."""
+
+    def tabSizeHint(self, index: int) -> QSize:
+        # Keep every tab identical in width and height. The widest label sets
+        # the shared width, so workflow tabs never grow independently.
+        widths = []
+        heights = []
+        for tab_index in range(self.count()):
+            hint = super().tabSizeHint(tab_index)
+            widths.append(hint.width())
+            heights.append(hint.height())
+        if not widths:
+            return super().tabSizeHint(index)
+        return QSize(max(widths), max(heights))
 
     def paintEvent(self, event) -> None:
         painter = QStylePainter(self)
