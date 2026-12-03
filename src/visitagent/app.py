@@ -666,6 +666,24 @@ class MainWindow(QMainWindow):
             check.setChecked(True)
         self.code_input.setFocus()
 
+    def start_new_program_from_workflow(self) -> None:
+        """Close the current workflow tabs and prepare a blank registration form."""
+        self._close_active_workflow()
+        self.code_input.setText("000")
+        self.visitor_input.clear()
+        self.visited_input.clear()
+        self.start_date_input.clear()
+        self.end_date_input.clear()
+        self.program_type_input.setCurrentIndex(0)
+        self.pending_source_program_id = None
+        for key in self.pending_source_files:
+            self.pending_source_files[key] = None
+            self.source_file_labels[key].clear()
+        for check in self.step_selection_checks.values():
+            check.setChecked(True)
+        self.tabs.setCurrentWidget(self.entry_page)
+        self.code_input.setFocus()
+
     def select_source_file(self, category: str) -> None:
         """Choose or replace the single source file assigned to a workflow stage."""
         if category not in self.pending_source_files:
@@ -843,6 +861,12 @@ class ProgramWorkflowDialog(QWidget):
         self.submission_progress_table.hide()
         self._reset_submission_progress_table()
         status_layout.addWidget(self.submission_progress_table)
+
+        new_program_button = QPushButton("ثبت برنامه جدید")
+        new_program_button.setObjectName("primaryActionButton")
+        new_program_button.setMinimumHeight(42)
+        new_program_button.clicked.connect(self.start_new_program)
+        status_layout.addWidget(new_program_button)
         organization_box = QGroupBox("سازماندهی .۱")
         self.organization_box = organization_box
         organization_row = QHBoxLayout()
@@ -1139,6 +1163,17 @@ class ProgramWorkflowDialog(QWidget):
                 "تب مرحله سوم-اجرا باز شد، اما تازه‌سازی بعضی اطلاعات با خطا روبه‌رو شد. "
                 f"جزئیات: {type(exc).__name__}: {exc}",
             )
+
+    def start_new_program(self) -> None:
+        """Return to the entry form and close all tabs for this workflow."""
+        main_window = self.parent()
+        if main_window is None or not hasattr(main_window, "start_new_program_from_workflow"):
+            QMessageBox.warning(
+                self.status_page, "ثبت برنامه جدید",
+                "امکان بازگشت به فرم ثبت برنامه وجود ندارد.",
+            )
+            return
+        main_window.start_new_program_from_workflow()
 
     def _reset_submission_progress_table(self) -> None:
         rows = [name for name, _key in self.submission_step_names] + ["تکمیل شد"]
