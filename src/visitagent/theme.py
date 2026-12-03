@@ -58,8 +58,8 @@ QPushButton#tabCloseButton {
 }
 QPushButton#tabCloseButton:hover { background: #FEE4E2; color: #B42318; border-color: #F3B4AE; }
 QGroupBox {
-    background: #FFFFFF;
-    border: 1px solid #DFE7EF;
+    background: #FDE68A;
+    border: 1px solid #EAB308;
     border-radius: 14px;
     margin-top: 18px;
     padding: 20px 14px 14px;
@@ -72,8 +72,8 @@ QGroupBox::title {
     subcontrol-position: top right;
     right: 15px;
     padding: 3px 11px;
-    background: #E7F2F4;
-    color: #126477;
+    background: #FACC15;
+    color: #713F12;
     border-radius: 7px;
 }
 QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QDateEdit,
