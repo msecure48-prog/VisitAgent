@@ -441,7 +441,7 @@ class LocalStore:
                            JOIN review_items AS item ON item.target_id = target.id
                            WHERE target.program_id = ?
                            GROUP BY target.id
-                           HAVING COUNT(item.id) >= 5
+                           HAVING COUNT(item.id) >= 1
                            LIMIT 1""",
                         (program_id,),
                     ).fetchone()
