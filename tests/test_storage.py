@@ -706,3 +706,61 @@ def test_clearing_stage_three_does_not_remove_previous_stage_data(tmp_path):
 
     assert store.get_organization(program_id)["distance_km"] == 50
     assert [row["description"] for row in store.list_agreements(program_id)] == ["توافق محفوظ"]
+
+
+
+def test_replace_review_items_is_atomic_and_scoped_to_one_target(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    program_id = make_program(store)
+    first_target = store.add_review_target(program_id, "RV-A", "1405/09/13")
+    second_target = store.add_review_target(program_id, "RV-B", "1405/09/13")
+    store.add_review_item(first_target, "بند محفوظ", 80, 3.5, item_order=1)
+    store.add_review_item(second_target, "بند مستقل", 70, 2.5, item_order=1)
+
+    try:
+        store.replace_review_items(first_target, [
+            {"item_text": "جایگزین معتبر", "score": 90, "execution_quality": 3.8},
+            {"item_text": "", "score": 90, "execution_quality": 3.8},
+        ])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Invalid replacement data must be rejected.")
+
+    # Validation failure must not delete existing rows or touch another target.
+    assert [row["item_text"] for row in store.list_review_items(first_target)] == ["بند محفوظ"]
+    assert [row["item_text"] for row in store.list_review_items(second_target)] == ["بند مستقل"]
+
+    count = store.replace_review_items(first_target, [
+        {"item_text": "بند جدید اول", "score": 90, "execution_quality": 3.8},
+        {"item_text": "بند جدید دوم", "score": 85, "execution_quality": 3.2},
+    ])
+    assert count == 2
+    assert [row["item_text"] for row in store.list_review_items(first_target)] == [
+        "بند جدید اول", "بند جدید دوم"
+    ]
+    assert [row["item_text"] for row in store.list_review_items(second_target)] == ["بند مستقل"]
+
+
+def test_review_completion_requires_five_items_in_every_review_target(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    program_id = make_program(store)
+    first_target = store.add_review_target(program_id, "RV-A", "1405/09/13")
+    second_target = store.add_review_target(program_id, "RV-B", "1405/09/13")
+
+    for index in range(5):
+        store.add_review_item(first_target, f"بند اول {index + 1}", 90, 3.5, item_order=index + 1)
+    for index in range(4):
+        store.add_review_item(second_target, f"بند دوم {index + 1}", 90, 3.5, item_order=index + 1)
+
+    try:
+        store.update_step(program_id, "review", "completed")
+    except ValueError as exc:
+        assert "every saved review target" in str(exc)
+    else:
+        raise AssertionError("A review target with fewer than five items must block completion.")
+
+    store.add_review_item(second_target, "بند دوم ۵", 90, 3.5, item_order=5)
+    store.update_step(program_id, "review", "completed")
+    steps = {row["step_key"]: row for row in store.list_steps(program_id)}
+    assert steps["review"]["status"] == "completed"
