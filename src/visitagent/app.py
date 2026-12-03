@@ -673,10 +673,11 @@ class ProgramWorkflowDialog(QWidget):
         self.travel_mode_input.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
         self.supervision_days_input = QSpinBox()
-        self.supervision_days_input.setRange(1, 365)
+        self.supervision_days_input.setRange(0, 365)
+        self.supervision_days_input.setSpecialValueText(" ")
         self.supervision_days_input.setSingleStep(1)
         self.supervision_days_input.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
-        self.supervision_days_input.setValue(1)
+        self.supervision_days_input.setValue(0)
         self.supervision_days_input.setMinimumHeight(42)
         self.supervision_days_input.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
@@ -684,6 +685,7 @@ class ProgramWorkflowDialog(QWidget):
         self.distance_input.setRange(0, 1000000)
         self.distance_input.setSingleStep(1)
         self.distance_input.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
+        self.distance_input.setSpecialValueText(" ")
         self.distance_input.setValue(0)
         self.distance_input.setMinimumHeight(42)
         self.distance_input.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
@@ -900,7 +902,7 @@ class ProgramWorkflowDialog(QWidget):
         saved_organization = self.store.get_organization(self.program_id)
         if saved_organization is not None:
             self.travel_mode_input.setCurrentText(saved_organization["travel_mode"])
-            self.supervision_days_input.setValue(saved_organization["supervision_days"])
+            self.supervision_days_input.setValue(saved_organization["supervision_days"] or 0)
             self.distance_input.setValue(saved_organization["distance_km"] or 0)
         self.travel_mode_input.currentTextChanged.connect(self._save_organization_automatically)
         self.supervision_days_input.valueChanged.connect(self._save_organization_automatically)
@@ -1135,8 +1137,8 @@ class ProgramWorkflowDialog(QWidget):
                 "سازماندهی ذخیره شد؛ سفر: "
                 + self.travel_mode_input.currentText()
                 + "؛ مدت نظارت: "
-                + str(self.supervision_days_input.value())
-                + " روز",
+                + (str(self.supervision_days_input.value()) + " روز"
+                   if self.supervision_days_input.value() > 0 else "ثبت نشده"),
             )
         except (ValueError, OSError) as exc:
             QMessageBox.warning(self, "ذخیره ناموفق", str(exc))
