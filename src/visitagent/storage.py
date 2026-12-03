@@ -424,8 +424,19 @@ class LocalStore:
                 )
         if status == "completed" and step_key == "review":
             with self.connect() as connection:
-                program = connection.execute(
-                    "SELECT program_type FROM programs WHERE id = ?", (program_id,)
+                program_exists = connection.execute(
+                    "SELECT 1 FROM programs WHERE id = ?", (program_id,)
+                ).fetchone()
+                if program_exists is None:
+                    raise ValueError("Program was not found.")
+                complete_target = connection.execute(
+                    """SELECT 1 FROM review_targets AS target
+                       JOIN review_items AS item ON item.target_id = target.id
+                       WHERE target.program_id = ?
+                       GROUP BY target.id
+                       HAVING COUNT(item.id) >= 5
+                       LIMIT 1""",
+                    (program_id,),
                 ).fetchone()
                 if program is None:
                     raise ValueError("Program was not found.")
