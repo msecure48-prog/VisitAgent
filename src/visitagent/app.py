@@ -64,7 +64,9 @@ class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle("VisitAgent | عامل ثبت بازدید و بازرسی")
-        self.resize(1120, 760)
+        # Keep the window natively resizable and usable on smaller displays.
+        self.setWindowFlags(self.windowFlags() | Qt.WindowType.Window)
+        self.setMinimumSize(640, 420)
         self.store = LocalStore(data_directory() / "visitagent.sqlite3")
 
         heading = QLabel("عامل ثبت برنامه‌های بازدید و بازرسی")
@@ -88,8 +90,25 @@ class MainWindow(QMainWindow):
         root.addWidget(self.tabs)
         central = QWidget()
         central.setLayout(root)
-        self.setCentralWidget(central)
+        # A scrollable central surface prevents controls from being clipped
+        # when Windows scaling or a short display reduces the available height.
+        scroll_area = QScrollArea()
+        scroll_area.setWidgetResizable(True)
+        scroll_area.setFrameShape(QScrollArea.Shape.NoFrame)
+        central.setMinimumSize(0, 0)
+        scroll_area.setWidget(central)
+        self.setCentralWidget(scroll_area)
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+
+        screen = self.screen()
+        if screen is not None:
+            available = screen.availableGeometry()
+            target_width = min(1120, max(640, available.width() - 48))
+            target_height = min(760, max(420, available.height() - 48))
+            self.resize(target_width, target_height)
+            self.move(available.center() - self.rect().center())
+        else:
+            self.resize(1000, 680)
         self.refresh_programs()
 
 
@@ -461,7 +480,8 @@ class ProgramWorkflowDialog(QDialog):
         self.store = store
         self.program_id = program_id
         self.setWindowTitle("پرونده برنامه و مراحل اجرا")
-        self.resize(820, 620)
+        self.setMinimumSize(640, 420)
+        self.setSizeGripEnabled(True)
         self.step_preferences = self.store.get_step_preferences(self.program_id)
         self.progress_label = QLabel()
         self.progress_label.setObjectName("workflowProgressLabel")
