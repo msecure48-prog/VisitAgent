@@ -416,6 +416,106 @@ class MainWindow(QMainWindow):
 
         self.program_type_input = QComboBox()
         self.program_type_input.addItems(["بازدید", "بازرسی"])
+
+        # A locally styled connection card: purple styling is scoped to this card only.
+        self.intranet_connection_card = QGroupBox("اتصال به سامانه")
+        self.intranet_connection_card.setObjectName("intranetConnectionCard")
+        connection_row = QHBoxLayout()
+        connection_row.setContentsMargins(10, 18, 10, 10)
+        connection_row.setSpacing(8)
+
+        connection_row.addWidget(QLabel("نام کاربری:"))
+        self.intranet_username_input = QLineEdit()
+        self.intranet_username_input.setPlaceholderText("نام کاربری")
+        self.intranet_username_input.setFixedWidth(145)
+        connection_row.addWidget(self.intranet_username_input)
+
+        connection_row.addWidget(QLabel("پسورد:"))
+        self.intranet_password_input = QLineEdit()
+        self.intranet_password_input.setPlaceholderText("رمز عبور")
+        self.intranet_password_input.setEchoMode(QLineEdit.EchoMode.Password)
+        self.intranet_password_input.setFixedWidth(145)
+        connection_row.addWidget(self.intranet_password_input)
+
+        connection_row.addWidget(QLabel("کد کپچا:"))
+        self.captcha_image_label = QLabel("تصویر کپچا")
+        self.captcha_image_label.setObjectName("captchaImagePreview")
+        self.captcha_image_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.captcha_image_label.setFixedSize(94, 38)
+        connection_row.addWidget(self.captcha_image_label)
+
+        self.captcha_input = QLineEdit()
+        self.captcha_input.setPlaceholderText("کد تصویر")
+        self.captcha_input.setFixedWidth(112)
+        connection_row.addWidget(self.captcha_input)
+
+        self.intranet_connect_button = QPushButton("اتصال به سامانه")
+        self.intranet_connect_button.setObjectName("intranetConnectButton")
+        self.intranet_connect_button.setMinimumHeight(38)
+        self.intranet_connect_button.clicked.connect(self._attempt_intranet_connection)
+        connection_row.addWidget(self.intranet_connect_button)
+
+        self.intranet_connection_status = QLabel("● متصل نیست")
+        self.intranet_connection_status.setObjectName("intranetConnectionStatus")
+        self.intranet_connection_status.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        connection_row.addWidget(self.intranet_connection_status)
+
+        self.intranet_connection_card.setLayout(connection_row)
+        self.intranet_connection_card.setStyleSheet("""
+            QGroupBox#intranetConnectionCard {
+                background-color: #D8B4FE;
+                border: 1px solid #A855F7;
+                border-radius: 12px;
+                margin-top: 12px;
+                padding: 5px;
+                color: #3B0764;
+                font-weight: 700;
+            }
+            QGroupBox#intranetConnectionCard::title {
+                subcontrol-origin: margin;
+                subcontrol-position: top right;
+                padding: 0 8px;
+                color: #581C87;
+            }
+            QGroupBox#intranetConnectionCard QLabel {
+                color: #3B0764;
+                background: transparent;
+                font-weight: 700;
+            }
+            QGroupBox#intranetConnectionCard QLineEdit {
+                background: #FFFFFF;
+                color: #1F2937;
+                border: 1px solid #A855F7;
+                border-radius: 7px;
+                padding: 5px 7px;
+                min-height: 27px;
+            }
+            QGroupBox#intranetConnectionCard QLineEdit:focus {
+                border: 2px solid #7E22CE;
+            }
+            QGroupBox#intranetConnectionCard QPushButton#intranetConnectButton {
+                background: #7E22CE;
+                color: #FFFFFF;
+                border: 1px solid #6B21A8;
+                border-radius: 8px;
+                padding: 5px 12px;
+                font-weight: 700;
+            }
+            QGroupBox#intranetConnectionCard QPushButton#intranetConnectButton:hover {
+                background: #6B21A8;
+            }
+            QGroupBox#intranetConnectionCard QLabel#captchaImagePreview {
+                background: #F3E8FF;
+                border: 1px dashed #7E22CE;
+                border-radius: 7px;
+                color: #7E22CE;
+            }
+            QGroupBox#intranetConnectionCard QLabel#intranetConnectionStatus {
+                color: #6B21A8;
+                min-width: 90px;
+            }
+        """)
+
         # Build the program form before placing it in the page layout.
         form.addRow("کد برنامه:", self.code_input)
         form.addRow("یگان بازدیدکننده:", self.visitor_input)
@@ -498,13 +598,46 @@ class MainWindow(QMainWindow):
         form_column.setLayout(form_column_layout)
         form_column.setMinimumWidth(0)
 
-        layout = QHBoxLayout()
-        layout.setContentsMargins(4, 4, 4, 4)
-        layout.setSpacing(14)
-        layout.addWidget(form_column, 3)
-        layout.addWidget(self.step_selection_box, 2, alignment=Qt.AlignmentFlag.AlignTop)
-        page.setLayout(layout)
+        content_layout = QHBoxLayout()
+        content_layout.setContentsMargins(4, 4, 4, 4)
+        content_layout.setSpacing(14)
+        content_layout.addWidget(form_column, 3)
+        content_layout.addWidget(
+            self.step_selection_box, 2, alignment=Qt.AlignmentFlag.AlignTop
+        )
+        content_widget = QWidget()
+        content_widget.setLayout(content_layout)
+
+        page_layout = QVBoxLayout()
+        page_layout.setContentsMargins(4, 4, 4, 4)
+        page_layout.setSpacing(10)
+        page_layout.addWidget(self.intranet_connection_card)
+        page_layout.addWidget(content_widget, 1)
+        page.setLayout(page_layout)
         return page
+
+    def _attempt_intranet_connection(self) -> None:
+        # Keep the indicator honest until login, CAPTCHA retrieval, and session
+        # validation are implemented against the office intranet.
+        QMessageBox.information(
+            self,
+            "اتصال به سامانه",
+            "کادرهای ورود آماده شده‌اند؛ اما ارتباط با سامانه اداره، دریافت تصویر کپچا "
+            "و بررسی موفقیت ورود هنوز پیاده‌سازی نشده است.",
+        )
+
+    def _set_intranet_connection_state(self, connected: bool) -> None:
+        """Show a green check only after a real connection has been verified."""
+        if connected:
+            self.intranet_connection_status.setText("✓ متصل شد")
+            self.intranet_connection_status.setStyleSheet(
+                "color: #15803D; font-weight: 800;"
+            )
+        else:
+            self.intranet_connection_status.setText("● متصل نیست")
+            self.intranet_connection_status.setStyleSheet(
+                "color: #6B21A8; font-weight: 700;"
+            )
 
     def _build_list_tab(self) -> QWidget:
         page = QWidget()
