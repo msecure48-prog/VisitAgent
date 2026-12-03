@@ -1373,7 +1373,7 @@ class ProgramWorkflowDialog(QWidget):
             ("تعداد نواقص جزئی", "#FEE2E2", "#991B1B", "#FCA5A5"),
             ("تعداد نواقص اساسی", "#FEE2E2", "#991B1B", "#FCA5A5"),
             ("تعداد انجام وظیفه", "#DBEAFE", "#1E40AF", "#93C5FD"),
-            ("تعداد کد فعالیت‌ها", "#EDE9FE", "#5B21B6", "#C4B5FD"),
+            ("تعداد کل فعالیت‌ها", "#EDE9FE", "#5B21B6", "#C4B5FD"),
         ]
         for title, background, foreground, border in summary_boxes:
             box = QLabel(f"{title}\n۰")
