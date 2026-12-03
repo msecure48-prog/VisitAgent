@@ -764,3 +764,29 @@ def test_review_completion_requires_five_items_in_every_review_target(tmp_path):
     store.update_step(program_id, "review", "completed")
     steps = {row["step_key"]: row for row in store.list_steps(program_id)}
     assert steps["review"]["status"] == "completed"
+
+
+
+def test_delete_program_removes_its_cascaded_workflow_data(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    first_id = make_program(store)
+    second_id = store.create_program(
+        "TEST-002",
+        visitor_unit="یگان الف",
+        visited_unit="یگان ب",
+        start_date="1405/09/12",
+        end_date="1405/09/13",
+        program_type="بازدید",
+    )
+    store.add_personnel(first_id, "12345", "group")
+    store.add_agreements(first_id, ["توافق آزمایشی"])
+    target_id = store.add_review_target(first_id, "RV-01", "1405/09/13")
+    store.add_review_item(target_id, "بند آزمایشی", 80, 3.5, item_order=1)
+
+    assert store.delete_program(first_id) is True
+    assert store.get_program(first_id) is None
+    assert store.list_personnel(first_id, "group") == []
+    assert store.list_agreements(first_id) == []
+    assert store.list_review_targets(first_id) == []
+    assert store.get_program(second_id) is not None
+    assert store.delete_program(999999) is False
