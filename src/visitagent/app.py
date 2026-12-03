@@ -742,10 +742,10 @@ class ProgramWorkflowDialog(QWidget):
         self.agreements_box.setLayout(agreements_layout)
 
         self.commendations_box = self._build_personnel_action_box(
-            "۵. تشویقات", "commendation", 113
+            "۴. تشویقات — ماده ۱۱۳", "commendation", 113
         )
         self.discipline_box = self._build_personnel_action_box(
-            "۶. تنبیهات", "discipline", 116
+            "۵. تنبیهات — ماده ۱۱۶", "discipline", 116
         )
 
         self.personnel_box = QGroupBox("۲. گروه")
@@ -754,13 +754,15 @@ class ProgramWorkflowDialog(QWidget):
         self.personnel_codes_input.setReadOnly(True)
         self.personnel_codes_input.setPlaceholderText("شماره پرسنلی اعضای گروه پس از انتخاب نمایش داده می‌شود")
         self.personnel_codes_input.setMinimumHeight(36)
-        personnel_search_button = QPushButton("🔍")
-        personnel_search_button.setToolTip("افزودن شماره پرسنلی")
-        personnel_search_button.setFixedSize(44, 36)
+        personnel_search_button = QPushButton("🔍 افزودن عضو")
+        personnel_search_button.setToolTip("افزودن شماره پرسنلی عضو گروه")
+        personnel_search_button.setFixedHeight(36)
         personnel_search_button.clicked.connect(self.add_group_member)
         personnel_layout.addWidget(self.personnel_codes_input, 1)
         personnel_layout.addWidget(personnel_search_button)
         self.personnel_box.setLayout(personnel_layout)
+        self.personnel_box.setMaximumWidth(420)
+
         layout = QVBoxLayout()
         back_button = QPushButton("بازگشت به برنامه‌ها")
         back_button.setObjectName("secondaryActionButton")
@@ -773,12 +775,15 @@ class ProgramWorkflowDialog(QWidget):
         status_button.setObjectName("secondaryActionButton")
         status_button.clicked.connect(self.open_status_window)
         layout.addWidget(status_button, alignment=Qt.AlignmentFlag.AlignLeft)
-        layout.addWidget(organization_box, alignment=Qt.AlignmentFlag.AlignLeft)
-        layout.addWidget(self.review_box)
-        layout.addWidget(self.agreements_box)
+        top_sections = QHBoxLayout()
+        top_sections.setSpacing(12)
+        top_sections.addWidget(organization_box, 1)
+        top_sections.addWidget(self.personnel_box, 1)
+        layout.addLayout(top_sections)
         layout.addWidget(self.commendations_box)
         layout.addWidget(self.discipline_box)
-        layout.addWidget(self.personnel_box)
+        layout.addWidget(self.review_box)
+        layout.addWidget(self.agreements_box)
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         content_widget = QWidget()
         content_widget.setLayout(layout)
@@ -846,7 +851,10 @@ class ProgramWorkflowDialog(QWidget):
         setattr(self, f"{action_type}_table", table)
         layout.addWidget(table)
         buttons = QHBoxLayout()
-        add_button = QPushButton(f"افزودن {title.split('. ', 1)[-1]}")
+        article_label = "۱۱۳" if action_type == "commendation" else "۱۱۶"
+        action_label = "تشویق" if action_type == "commendation" else "تنبیه"
+        add_button = QPushButton(f"افزودن فرد و ثبت {action_label} ماده {article_label}")
+        add_button.setObjectName("primaryActionButton")
         add_button.clicked.connect(
             lambda _checked=False, kind=action_type: self.add_personnel_action(kind)
         )
@@ -883,13 +891,19 @@ class ProgramWorkflowDialog(QWidget):
                     table.setItem(row_index, column, item)
 
     def add_personnel_action(self, action_type: str) -> None:
+        article = 113 if action_type == "commendation" else 116
+        action_title = "تشویق" if action_type == "commendation" else "تنبیه"
         code, accepted = QInputDialog.getText(
-            self, "شماره پرسنلی", "شماره پرسنلی فرد:"
+            self, f"ثبت {action_title} ماده {article}",
+            "شماره پرسنلی فرد (دقیقاً ۹ رقم):"
         )
         if not accepted:
             return
+        if not code.strip().isascii() or not code.strip().isdigit() or len(code.strip()) != 9:
+            QMessageBox.warning(self, "شماره پرسنلی نامعتبر", "شماره پرسنلی باید دقیقاً ۹ رقم انگلیسی باشد.")
+            return
         reason, accepted = QInputDialog.getMultiLineText(
-            self, "علت", "علت تشویق / تنبیه:"
+            self, f"علت {action_title}", f"علت {action_title} بر اساس ماده {article}:"
         )
         if not accepted:
             return
