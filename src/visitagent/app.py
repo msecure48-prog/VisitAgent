@@ -1480,6 +1480,20 @@ class ProgramWorkflowDialog(QWidget):
 
     def continue_from_stage_two(self) -> None:
         """Open the next stage directly in the main window."""
+        if self.step_preferences.get("organization", True):
+            missing = []
+            if self.supervision_days_input.value() <= 0:
+                missing.append("مدت نظارت")
+            if self.distance_input.value() <= 0:
+                missing.append("مسافت (کیلومتر)")
+            if missing:
+                QMessageBox.warning(
+                    self.stage_two_page, "اطلاعات سازماندهی ناقص است",
+                    "برای رفتن به مرحله بعد، این موارد را وارد کنید:\\n"
+                    + "\\n".join(missing),
+                )
+                return
+            self._save_organization_automatically()
         if self.review_stage_enabled and self.review_stage_page is not None:
             self.open_review_final_window()
         else:
