@@ -178,6 +178,12 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(scroll_area)
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
 
+        self.refresh_action = QAction("بروزرسانی صفحه", self)
+        self.refresh_action.setShortcut(Qt.Key.Key_F5)
+        self.refresh_action.setShortcutContext(Qt.ShortcutContext.WindowShortcut)
+        self.refresh_action.triggered.connect(self.refresh_current_view)
+        self.addAction(self.refresh_action)
+
         screen = self.screen()
         if screen is not None:
             available = screen.availableGeometry()
@@ -189,6 +195,21 @@ class MainWindow(QMainWindow):
             self.resize(1000, 680)
         self.refresh_programs()
 
+
+    def refresh_current_view(self) -> None:
+        """Refresh the visible page when the user presses F5."""
+        current = self.tabs.currentWidget()
+        if current is getattr(self, "workflow_page", None):
+            current.refresh()
+            self.refresh_programs()
+            return
+        if self.tabs.currentIndex() == 1:
+            self.refresh_programs()
+            return
+        if self.tabs.currentIndex() == 2:
+            self.open_reports()
+            return
+        self.refresh_programs()
 
     def _build_reports_tab(self) -> QWidget:
         page = QWidget()
