@@ -622,7 +622,6 @@ class MainWindow(QMainWindow):
         self.start_date_input.clear()
         self.end_date_input.clear()
         self.program_type_input.setCurrentIndex(0)
-        self.pending_program_id = None if hasattr(self, "pending_program_id") else None
         self.pending_source_program_id = None
         for key in self.pending_source_files:
             self.pending_source_files[key] = None
