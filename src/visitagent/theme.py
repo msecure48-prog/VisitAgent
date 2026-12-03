@@ -48,6 +48,7 @@ QGroupBox {
 }
 QGroupBox::title {
  subcontrol-origin:margin; subcontrol-position:top right; right:16px;
+ text-align:right;
  padding:2px 10px; background:#EAF1FF; color:#1D4ED8; border-radius:7px;
 }
 QLineEdit,QComboBox,QSpinBox,QDoubleSpinBox,QDateEdit,QTextEdit,QPlainTextEdit {
