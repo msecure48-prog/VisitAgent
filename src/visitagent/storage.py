@@ -434,18 +434,17 @@ class LocalStore:
                 ).fetchone()
                 if program_exists is None:
                     raise ValueError("Program was not found.")
-                complete_target = connection.execute(
-                    """SELECT 1 FROM review_targets AS target
-                       JOIN review_items AS item ON item.target_id = target.id
+                review_targets = connection.execute(
+                    """SELECT target.id, COUNT(item.id) AS item_count
+                       FROM review_targets AS target
+                       LEFT JOIN review_items AS item ON item.target_id = target.id
                        WHERE target.program_id = ?
-                       GROUP BY target.id
-                       HAVING COUNT(item.id) >= 5
-                       LIMIT 1""",
+                       GROUP BY target.id""",
                     (program_id,),
-                ).fetchone()
-                if complete_target is None:
+                ).fetchall()
+                if not review_targets or any(int(row["item_count"]) < 5 for row in review_targets):
                     raise ValueError(
-                        "The review step requires a saved review target with at least five checklist items."
+                        "The review step requires every saved review target to contain at least five checklist items."
                     )
         with self.connect() as connection:
             cursor = connection.execute(
@@ -648,6 +647,43 @@ class LocalStore:
                  own_rank.strip(), superior_rank.strip(), notes.strip(), item_order),
             )
             return int(cursor.lastrowid)
+
+    def replace_review_items(self, target_id: int, items: list[dict]) -> int:
+        """Atomically replace checklist rows belonging to one review target."""
+        if not items:
+            raise ValueError("At least one review item is required.")
+        prepared = []
+        for order, item in enumerate(items, start=1):
+            text_value = str(item.get("item_text", "")).strip()
+            score = float(item.get("score", 0))
+            quality = float(item.get("execution_quality", 0))
+            if not text_value:
+                raise ValueError("Review item text cannot be empty.")
+            if not 0 <= score <= 100:
+                raise ValueError("score must be between 0 and 100.")
+            if not 0 <= quality <= 4:
+                raise ValueError("execution_quality must be between 0 and 4.")
+            prepared.append((
+                target_id, text_value, score, quality,
+                str(item.get("own_rank", "")).strip(),
+                str(item.get("superior_rank", "")).strip(),
+                str(item.get("notes", "")).strip(), order,
+            ))
+        with self.connect() as connection:
+            exists = connection.execute(
+                "SELECT 1 FROM review_targets WHERE id = ?", (target_id,)
+            ).fetchone()
+            if exists is None:
+                raise ValueError("Review target was not found.")
+            connection.execute("DELETE FROM review_items WHERE target_id = ?", (target_id,))
+            connection.executemany(
+                """INSERT INTO review_items
+                   (target_id, item_text, score, execution_quality, own_rank,
+                    superior_rank, notes, item_order)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                prepared,
+            )
+        return len(prepared)
 
     def list_review_items(self, target_id: int) -> list[sqlite3.Row]:
         with self.connect() as connection:
