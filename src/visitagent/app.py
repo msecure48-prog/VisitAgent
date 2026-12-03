@@ -796,6 +796,9 @@ class ProgramWorkflowDialog(QWidget):
         self.submission_overview_table.setHorizontalHeaderLabels(
             ["ردیف", "بخش‌های قابل ارسال", "توضیحات و اطلاعات ثبت‌شده"]
         )
+        self.submission_overview_table.horizontalHeaderItem(2).setTextAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        )
         self.submission_overview_table.verticalHeader().setVisible(False)
         self.submission_overview_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.submission_overview_table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
@@ -1961,6 +1964,9 @@ class ProgramWorkflowDialog(QWidget):
                 detail_item.setText("این بخش برای این برنامه غیرفعال شده است.")
             else:
                 detail_item.setText(summaries.get(key, "اطلاعاتی ثبت نشده است."))
+            detail_item.setTextAlignment(
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+            )
 
     def refresh(self) -> None:
         self._sync_saved_step_progress()
