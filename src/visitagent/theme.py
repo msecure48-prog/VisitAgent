@@ -7,18 +7,14 @@ STYLE = """
 QMainWindow, QDialog, QWidget { background:#F2F6FC; color:#24324A; }
 QLabel { background:transparent; color:#34445D; padding:3px; font-size:10pt; }
 QLabel#appTitle {
- color:white; font-size:21pt; font-weight:800; padding:20px 24px;
- border:1px solid #3475D8; border-radius:18px;
+ color:white; font-size:11pt; font-weight:800; padding:10px 12px;
+ border:1px solid #3475D8; border-radius:12px;
  background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #1746A2,stop:0.52 #2563EB,stop:1 #0E9F9A);
-}
-QLabel#statusBanner {
- color:#155E75; background:#E1F5FA; border:1px solid #B7E8F1;
- border-left:5px solid #0891B2; border-radius:12px; padding:11px 15px;
 }
 QTabWidget::pane { background:#FFFFFF; border:1px solid #DCE5F0; border-radius:16px; padding:10px; }
 QTabBar::tab {
  background:#E7EDF7; color:#52627A; border:1px solid transparent;
- border-radius:11px; padding:11px 22px; margin:3px 4px 8px; min-width:115px; font-weight:700;
+ border-radius:9px; padding:7px 14px; margin:2px 3px 6px; min-width:100px; font-weight:700;
 }
 QTabBar::tab:hover { background:#DCEAFE; color:#1D4ED8; }
 QTabBar::tab:selected { color:white; background:#2563EB; border-color:#1D4ED8; }
@@ -44,8 +40,8 @@ QComboBox QAbstractItemView {
  selection-color:#1D4ED8; padding:5px;
 }
 QPushButton {
- background:#2563EB; color:white; border:0; border-radius:10px;
- padding:10px 17px; min-height:21px; font-weight:700;
+ background:#2563EB; color:white; border:0; border-radius:8px;
+ padding:6px 11px; min-height:16px; font-size:9pt; font-weight:700;
 }
 QPushButton:hover { background:#1D4ED8; }
 QPushButton:pressed { background:#1E40AF; }
@@ -61,8 +57,15 @@ QPushButton[variant="warning"]:hover { background:#C76D0C; }
 QPushButton[variant="danger"] { background:#DC4B55; }
 QPushButton[variant="danger"]:hover { background:#BE3542; }
 QCheckBox {
- spacing:10px; color:#34445D; font-weight:650;
- padding:7px 6px; min-height:34px;
+ spacing:7px; color:#34445D; font-weight:650;
+ padding:5px 6px; min-height:28px;
+}
+QCheckBox#workflowStepCheck {
+ background:#F5F8FF; border:1px solid #D5E1F2; border-radius:9px;
+ padding:8px 9px; min-height:24px;
+}
+QCheckBox#workflowStepCheck:hover {
+ background:#EAF1FF; border-color:#8CB2F2;
 }
 QCheckBox::indicator {
  width:22px; height:22px; min-width:22px; min-height:22px;
