@@ -710,23 +710,17 @@ class ProgramWorkflowDialog(QWidget):
         )
 
         self.personnel_box = QGroupBox("۲. گروه")
-        personnel_layout = QVBoxLayout()
-        self.personnel_table = QTableWidget(0, 1)
-        self.personnel_table.setHorizontalHeaderLabels(["شماره پرسنلی اعضای گروه"])
-        self.personnel_table.horizontalHeader().setStretchLastSection(True)
-        add_person = QPushButton("افزودن عضو گروه")
-        add_person.clicked.connect(self.add_group_member)
-        edit_person = QPushButton("ویرایش شماره انتخاب‌شده")
-        edit_person.clicked.connect(self.edit_group_member)
-        delete_person = QPushButton("حذف عضو انتخاب‌شده")
-        delete_person.clicked.connect(self.delete_group_member)
-        personnel_actions = QHBoxLayout()
-        personnel_actions.addWidget(add_person)
-        personnel_actions.addWidget(edit_person)
-        personnel_actions.addWidget(delete_person)
-        personnel_actions.addStretch(1)
-        personnel_layout.addWidget(self.personnel_table)
-        personnel_layout.addLayout(personnel_actions)
+        personnel_layout = QHBoxLayout()
+        self.personnel_codes_input = QLineEdit()
+        self.personnel_codes_input.setReadOnly(True)
+        self.personnel_codes_input.setPlaceholderText("شماره پرسنلی اعضای گروه پس از انتخاب نمایش داده می‌شود")
+        self.personnel_codes_input.setMinimumHeight(36)
+        personnel_search_button = QPushButton("🔍")
+        personnel_search_button.setToolTip("افزودن شماره پرسنلی")
+        personnel_search_button.setFixedSize(44, 36)
+        personnel_search_button.clicked.connect(self.add_group_member)
+        personnel_layout.addWidget(self.personnel_codes_input, 1)
+        personnel_layout.addWidget(personnel_search_button)
         self.personnel_box.setLayout(personnel_layout)
         layout = QVBoxLayout()
         back_button = QPushButton("بازگشت به برنامه‌ها")
@@ -1327,9 +1321,7 @@ class ProgramWorkflowDialog(QWidget):
         self.refresh_personnel_actions()
         self.refresh_report_files()
         people = self.store.list_personnel(self.program_id, "group")
-        self.personnel_table.setRowCount(len(people))
-        for index, code in enumerate(people):
-            self.personnel_table.setItem(index, 0, QTableWidgetItem(code))
+        self.personnel_codes_input.setText(" - ".join(people))
 
     def save_step(self) -> None:
         row = self.step_table.currentRow()
@@ -1362,39 +1354,10 @@ class ProgramWorkflowDialog(QWidget):
         item = self.personnel_table.item(row, 0)
         return item.text() if item is not None else None
 
-    def edit_group_member(self) -> None:
-        old_code = self.selected_group_code()
-        if old_code is None:
-            return
-        new_code, accepted = QInputDialog.getText(
-            self, "ویرایش عضو گروه", "شماره پرسنلی جدید:", text=old_code
+    def edit_group_member(self) -> No    def add_group_member(self) -> None:
+        code, accepted = QInputDialog.getText(
+            self, "افزودن عضو گروه", "شماره پرسنلی را وارد کنید:"
         )
-        if not accepted:
-            return
-        try:
-            self.store.update_personnel(self.program_id, old_code, new_code, "group")
-        except ValueError as exc:
-            QMessageBox.warning(self, "ویرایش ناموفق", str(exc))
-            return
-        self.refresh()
-
-    def delete_group_member(self) -> None:
-        code = self.selected_group_code()
-        if code is None:
-            return
-        answer = QMessageBox.question(
-            self, "تأیید حذف",
-            f"عضو با شماره پرسنلی {code} از این پرونده حذف شود؟",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
-        )
-        if answer != QMessageBox.StandardButton.Yes:
-            return
-        self.store.delete_personnel(self.program_id, code, "group")
-        self.refresh()
-
-    def add_group_member(self) -> None:
-        code, accepted = QInputDialog.getText(self, "عضو گروه", "شماره پرسنلی:")
         if not accepted:
             return
         try:
@@ -1403,18 +1366,6 @@ class ProgramWorkflowDialog(QWidget):
             QMessageBox.warning(self, "شماره نامعتبر", str(exc))
             return
         if not added:
-            QMessageBox.information(self, "عضو تکراری", "این شماره قبلاً در اعضای گروه ثبت شده است.")
+            QMessageBox.information(self, "عضو تکراری", "این شماره پرسنلی قبلاً به گروه اضافه شده است.")
+            return
         self.refresh()
-
-
-def main() -> int:
-    app = QApplication(sys.argv)
-    apply_application_theme(app)
-    window = MainWindow()
-    decorate_window(window)
-    window.show()
-    return app.exec()
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
