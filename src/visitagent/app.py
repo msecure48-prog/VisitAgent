@@ -459,12 +459,18 @@ class MainWindow(QMainWindow):
         self._start_program_workflow(program_id)
 
     def _close_tab(self, index: int) -> None:
-        """Hide a workflow tab without detaching or destroying its page widget."""
+        """Close a tab while keeping workflow pages owned by their controller."""
         if index < 0 or index >= self.tabs.count():
             return
-        # QTabWidget.removeTab keeps the page widget alive. Do not call
-        # setParent(None): the workflow controller retains and may reinsert it.
+        page = self.tabs.widget(index)
         self.tabs.removeTab(index)
+        if page is not None and page in getattr(self, "workflow_stage_pages", []):
+            # Explicitly transfer ownership to the controller. This prevents
+            # Qt's internal tab stack from retaining a stale parent after close.
+            controller = getattr(self, "workflow_page", None)
+            if controller is not None:
+                page.hide()
+                page.setParent(controller)
 
     def _start_program_workflow(self, program_id: int) -> None:
         """Show the saved program workflow as the next page inside the main window."""
@@ -899,11 +905,12 @@ class ProgramWorkflowDialog(QWidget):
             return
 
         if main_tabs.indexOf(page) < 0:
-            # Move the page out of the controller's hidden tab widget only
-            # when its stage is actually requested.
+            # Remove it from either possible owner before inserting it again.
             inner_index = self.workflow_tabs.indexOf(page)
             if inner_index >= 0:
                 self.workflow_tabs.removeTab(inner_index)
+            page.hide()
+            page.setParent(None)
             stage_two_index = main_tabs.indexOf(self.stage_two_page)
             if stage_two_index < 0:
                 # The entry stage itself was closed; reopen the saved program
