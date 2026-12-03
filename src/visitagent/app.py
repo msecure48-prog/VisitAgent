@@ -989,7 +989,7 @@ class ProgramWorkflowDialog(QWidget):
         self.review_items_table.cellClicked.connect(self.edit_review_text_cell)
         review_layout.addWidget(self.review_items_table)
         review_actions = QHBoxLayout()
-        to_final_button = QPushButton("ادامه به مرحله نهایی")
+        to_final_button = QPushButton("ادامه به مرحله سوم-اجرا")
         to_final_button.setObjectName("primaryActionButton")
         to_final_button.setMinimumHeight(40)
         to_final_button.clicked.connect(self.open_status_window)
@@ -1077,8 +1077,8 @@ class ProgramWorkflowDialog(QWidget):
         self.review_stage_enabled = bool(self.step_preferences.get("review", True))
 
         to_review_button = QPushButton(
-            "ادامه به مرحله سوم: بازبینه" if self.review_stage_enabled
-            else "ادامه به مرحله نهایی"
+            "ادامه به مرحله دوم: بازبینه" if self.review_stage_enabled
+            else "ادامه به مرحله سوم-اجرا"
         )
         to_review_button.setObjectName("primaryActionButton")
         to_review_button.setMinimumHeight(42)
