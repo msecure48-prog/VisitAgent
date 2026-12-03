@@ -135,7 +135,19 @@ class JalaliDateEdit(QLineEdit):
         cancel_button = QPushButton("انصراف")
         cancel_button.setObjectName("calendarCancelButton")
         today_button.clicked.connect(lambda: calendar.setSelectedDate(QDate.currentDate()))
-        confirm_button.clicked.connect(dialog.accept)
+
+        def accept_selected_date(selected_date: QDate | None = None) -> None:
+            chosen_date = selected_date or calendar.selectedDate()
+            parts = jalali.partsFromDate(chosen_date)
+            if parts.isValid():
+                selected = f"{parts.year:04d}/{parts.month:02d}/{parts.day:02d}"
+                persian_digits = selected.translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
+                self.setText(persian_digits)
+                dialog.accept()
+
+        # A double-click on any calendar day immediately writes the date and closes the popup.
+        calendar.activated.connect(accept_selected_date)
+        confirm_button.clicked.connect(lambda: accept_selected_date())
         cancel_button.clicked.connect(dialog.reject)
         buttons.addWidget(today_button)
         buttons.addStretch(1)
@@ -144,12 +156,7 @@ class JalaliDateEdit(QLineEdit):
         layout.addWidget(title)
         layout.addWidget(calendar)
         layout.addLayout(buttons)
-        if dialog.exec() == QDialog.DialogCode.Accepted:
-            parts = jalali.partsFromDate(calendar.selectedDate())
-            if parts.isValid():
-                selected = f"{parts.year:04d}/{parts.month:02d}/{parts.day:02d}"
-                persian_digits = selected.translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
-                self.setText(persian_digits)
+        dialog.exec()
 
 
 def data_directory() -> Path:
