@@ -742,7 +742,7 @@ class ProgramWorkflowDialog(QWidget):
 
         organization_box.setLayout(organization_row)
 
-        self.review_box = QGroupBox("۳. بازبینه (فقط برای برنامه بازرسی)")
+        self.review_box = QGroupBox("۳. بازبینه")
         review_layout = QVBoxLayout()
         target_form = QFormLayout()
         self.review_target_code = QLineEdit()
@@ -786,8 +786,6 @@ class ProgramWorkflowDialog(QWidget):
         review_actions.addStretch(1)
         review_layout.addLayout(review_actions)
         self.review_box.setLayout(review_layout)
-        if program_record and program_record["program_type"] == "بازدید":
-            self.review_box.setVisible(False)
 
         self.agreements_box = QGroupBox("۴. توافقات")
         agreements_layout = QVBoxLayout()
@@ -865,12 +863,7 @@ class ProgramWorkflowDialog(QWidget):
         stage_two_layout.addWidget(actions_row)
         stage_two_layout.addWidget(self.agreements_box)
         stage_two_layout.addStretch(1)
-        review_program = self.store.get_program(self.program_id)
-        self.review_stage_enabled = (
-            self.step_preferences.get("review", True)
-            and bool(review_program)
-            and review_program["program_type"] != "بازدید"
-        )
+        self.review_stage_enabled = bool(self.step_preferences.get("review", True))
 
         to_review_button = QPushButton(
             "ادامه به مرحله سوم: بازبینه" if self.review_stage_enabled
@@ -994,9 +987,6 @@ class ProgramWorkflowDialog(QWidget):
         }
         for key, widget in boxes.items():
             enabled = bool(self.step_preferences.get(key, True))
-            if key == "review":
-                program = self.store.get_program(self.program_id)
-                enabled = enabled and bool(program) and program["program_type"] != "بازدید"
             widget.setVisible(enabled)
         # Hide the combined row too when both personnel-action sections are unchecked.
         self.actions_row.setVisible(
@@ -1658,10 +1648,6 @@ class ProgramWorkflowDialog(QWidget):
                     "ثبت در سامانه اداره هنوز انجام نشده است.",
                 )
 
-        program = self.store.get_program(self.program_id)
-        if program and program["program_type"] == "بازدید":
-            # A review target is not applicable to visit programs.
-            return
         review_targets = self.store.list_review_targets(self.program_id)
         if review_targets and preferences.get("review", True):
             target = review_targets[-1]
