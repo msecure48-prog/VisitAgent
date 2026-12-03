@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QCheckBox,
     QFormLayout,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -71,22 +72,15 @@ class MainWindow(QMainWindow):
 
         heading = QLabel("عامل ثبت برنامه‌های بازدید و بازرسی")
         heading.setObjectName("appTitle")
-        self.connection_note = QLabel(
-            "حالت محلی — هنوز به سامانه اداره متصل نشده است. اطلاعات فعلاً فقط روی همین رایانه ذخیره می‌شود."
-        )
-        self.connection_note.setWordWrap(True)
-        self.connection_note.setObjectName("statusBanner")
-
         self.tabs = QTabWidget()
         self.tabs.addTab(self._build_entry_tab(), "ثبت برنامه")
         self.tabs.addTab(self._build_list_tab(), "برنامه‌های ذخیره‌شده")
         self.tabs.addTab(self._build_reports_tab(), "گزارش‌گیری")
 
         root = QVBoxLayout()
-        root.setContentsMargins(22, 20, 22, 22)
-        root.setSpacing(16)
+        root.setContentsMargins(16, 14, 16, 16)
+        root.setSpacing(10)
         root.addWidget(heading)
-        root.addWidget(self.connection_note)
         root.addWidget(self.tabs)
         central = QWidget()
         central.setLayout(root)
@@ -160,19 +154,24 @@ class MainWindow(QMainWindow):
 
         self.pending_report_paths: list[Path] = []
         self.pending_report_program_id: int | None = None
-        self.step_selection_box = QGroupBox("انتخاب بخش‌هایی که ایجنت باید ثبت کند")
-        selection_layout = QVBoxLayout()
+        self.step_selection_box = QGroupBox("بخش‌های قابل ثبت توسط ایجنت")
+        selection_layout = QGridLayout()
+        selection_layout.setContentsMargins(10, 16, 10, 10)
+        selection_layout.setHorizontalSpacing(8)
+        selection_layout.setVerticalSpacing(8)
         self.step_selection_checks: dict[str, QCheckBox] = {}
-        for key, title in WORKFLOW_STEPS:
+        for index, (key, title) in enumerate(WORKFLOW_STEPS):
             check = QCheckBox(title)
+            check.setObjectName("workflowStepCheck")
+            check.setMinimumHeight(42)
             check.setChecked(key not in {"commendations", "discipline"})
             self.step_selection_checks[key] = check
-            selection_layout.addWidget(check)
+            selection_layout.addWidget(check, index // 2, index % 2)
         selection_hint = QLabel(
             "بخش‌های بدون تیک توسط ایجنت رد می‌شوند. انتخاب‌ها برای همین برنامه ذخیره خواهند شد."
         )
         selection_hint.setWordWrap(True)
-        selection_layout.addWidget(selection_hint)
+        selection_layout.addWidget(selection_hint, (len(WORKFLOW_STEPS) + 1) // 2, 0, 1, 2)
         self.step_selection_box.setLayout(selection_layout)
 
         form.addRow("کد برنامه:", self.code_input)
@@ -211,13 +210,29 @@ class MainWindow(QMainWindow):
         save_button = QPushButton("ذخیره برنامه")
         save_button.clicked.connect(self.save_program)
 
-        layout = QVBoxLayout()
-        layout.addLayout(form)
-        layout.addWidget(self.initial_reports_box)
-        layout.addWidget(self.step_selection_box)
-        layout.addWidget(hint)
-        layout.addWidget(save_button, alignment=Qt.AlignmentFlag.AlignLeft)
-        layout.addStretch(1)
+        form_column = QWidget()
+        form_column_layout = QVBoxLayout()
+        form_column_layout.setContentsMargins(0, 0, 0, 0)
+        form_column_layout.setSpacing(9)
+        for field in (
+            self.code_input, self.visitor_input, self.visited_input,
+            self.start_date_input, self.end_date_input,
+            self.program_type_input, self.inspection_type_input,
+        ):
+            field.setMaximumWidth(430)
+        form_column_layout.addLayout(form)
+        form_column_layout.addWidget(self.initial_reports_box)
+        form_column_layout.addWidget(hint)
+        form_column_layout.addWidget(save_button, alignment=Qt.AlignmentFlag.AlignRight)
+        form_column_layout.addStretch(1)
+        form_column.setLayout(form_column_layout)
+        form_column.setMaximumWidth(660)
+
+        layout = QHBoxLayout()
+        layout.setContentsMargins(4, 4, 4, 4)
+        layout.setSpacing(14)
+        layout.addWidget(form_column, 3)
+        layout.addWidget(self.step_selection_box, 2)
         page.setLayout(layout)
         return page
 
