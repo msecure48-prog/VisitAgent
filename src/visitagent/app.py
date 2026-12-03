@@ -290,7 +290,7 @@ class MainWindow(QMainWindow):
 
         hint = QLabel("تاریخ‌ها را به شکل سال/ماه/روز وارد کنید.")
         hint.setWordWrap(True)
-        save_button = QPushButton("ذخیره و اجرای برنامه")
+        save_button = QPushButton("ذخیره و ادامه")
         save_button.clicked.connect(self.save_program)
 
         form_column = QWidget()
@@ -356,7 +356,7 @@ class MainWindow(QMainWindow):
                 QMessageBox.warning(
                     self, "ذخیره فایل‌ها کامل نشد",
                     "پرونده برنامه ذخیره شده است، اما انتقال این فایل‌ها ناموفق بود. "
-                    "در صورت نیاز فایل را دوباره انتخاب کنید و مجدداً ذخیره و اجرا را بزنید:\\n"
+                    "در صورت نیاز فایل را دوباره انتخاب کنید و مجدداً ذخیره و ادامه را بزنید:\\n"
                     + "\\n".join(failures),
                 )
                 return
@@ -419,7 +419,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(
                 self, "برنامه ذخیره شد؛ انتقال فایل‌ها ناقص است",
                 "اطلاعات برنامه ذخیره شد، اما فایل‌های زیر منتقل نشدند. "
-                "فایل را دوباره انتخاب کنید و دکمه ذخیره و اجرای برنامه را بزنید:\\n"
+                "فایل را دوباره انتخاب کنید و دکمه ذخیره و ادامه را بزنید:\\n"
                 + "\\n".join(failures),
             )
             return
@@ -428,16 +428,26 @@ class MainWindow(QMainWindow):
         self._start_program_workflow(program_id)
 
     def _start_program_workflow(self, program_id: int) -> None:
-        """Open the saved local workflow immediately after its source files are stored."""
-        self.tabs.setCurrentIndex(1)
+        """Show the saved program workflow as the next page inside the main window."""
         program = next(
             (item for item in self.store.list_programs() if item["id"] == program_id),
             None,
         )
-        if program is not None:
-            dialog = ProgramWorkflowDialog(self.store, program_id, self)
-            decorate_window(dialog)
-            dialog.exec()
+        if program is None:
+            QMessageBox.warning(self, "پرونده پیدا نشد", "برنامه ذخیره شد، اما پرونده آن پیدا نشد.")
+            return
+
+        if getattr(self, "workflow_page", None) is not None:
+            old_index = self.tabs.indexOf(self.workflow_page)
+            if old_index >= 0:
+                self.tabs.removeTab(old_index)
+            self.workflow_page.deleteLater()
+
+        self.workflow_page = ProgramWorkflowDialog(self.store, program_id, self)
+        decorate_window(self.workflow_page)
+        self.tabs.insertTab(1, self.workflow_page, f"مراحل برنامه {program['program_code']}")
+        self.tabs.setCurrentWidget(self.workflow_page)
+
         self.refresh_programs()
         for field in (
             self.code_input, self.visitor_input, self.visited_input,
@@ -511,8 +521,7 @@ class MainWindow(QMainWindow):
         if program is None:
             QMessageBox.warning(self, "پرونده پیدا نشد", "اطلاعات برنامه در پایگاه داده موجود نیست.")
             return
-        ProgramWorkflowDialog(self.store, program["id"], self).exec()
-        self.refresh_programs()
+        self._start_program_workflow(program["id"])
 
     def create_demo_record(self) -> None:
         """Create a synthetic record so every section can be explored offline."""
@@ -553,7 +562,7 @@ class MainWindow(QMainWindow):
 
 
 
-class ProgramWorkflowDialog(QDialog):
+class ProgramWorkflowDialog(QWidget):
     """Local program file with resumable step status and group personnel."""
 
     STATUS_LABELS = {
@@ -565,10 +574,7 @@ class ProgramWorkflowDialog(QDialog):
         super().__init__(parent)
         self.store = store
         self.program_id = program_id
-        self.setWindowTitle("پرونده برنامه و مراحل اجرا")
-        self.setMinimumSize(640, 420)
-        self.setSizeGripEnabled(True)
-        self.step_preferences = self.store.get_step_preferences(self.program_id)
+         self.step_preferences = self.store.get_step_preferences(self.program_id)
         self.progress_label = QLabel()
         self.progress_label.setObjectName("workflowProgressLabel")
         self.step_table = QTableWidget(0, 3)
@@ -763,6 +769,13 @@ class ProgramWorkflowDialog(QDialog):
         personnel_layout.addLayout(personnel_actions)
         self.personnel_box.setLayout(personnel_layout)
         layout = QVBoxLayout()
+        back_button = QPushButton("بازگشت به برنامه‌ها")
+        back_button.setObjectName("secondaryActionButton")
+        back_button.clicked.connect(
+            lambda: self.parent().tabs.setCurrentIndex(2)
+            if self.parent() is not None and hasattr(self.parent(), "tabs") else None
+        )
+        layout.addWidget(back_button, alignment=Qt.AlignmentFlag.AlignLeft)
         layout.addWidget(QLabel("هفت مرحله پرونده — وضعیت‌ها به‌صورت محلی ذخیره می‌شوند."))
         layout.addWidget(self.progress_label)
         layout.addWidget(self.step_table)
@@ -785,9 +798,9 @@ class ProgramWorkflowDialog(QDialog):
         scroll_area = QScrollArea()
         scroll_area.setWidgetResizable(True)
         scroll_area.setWidget(content_widget)
-        dialog_layout = QVBoxLayout(self)
-        dialog_layout.setContentsMargins(10, 10, 10, 10)
-        dialog_layout.addWidget(scroll_area)
+        page_layout = QVBoxLayout(self)
+        page_layout.setContentsMargins(10, 10, 10, 10)
+        page_layout.addWidget(scroll_area)
         saved_organization = self.store.get_organization(self.program_id)
         if saved_organization is not None:
             self.travel_mode_input.setCurrentText(saved_organization["travel_mode"])
