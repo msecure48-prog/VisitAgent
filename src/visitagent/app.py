@@ -285,6 +285,7 @@ class MainWindow(QMainWindow):
         # widgets inherit the original Persian layout direction.
         central.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         scroll_area = QScrollArea()
+        self.main_scroll_area = scroll_area
         scroll_area.setWidgetResizable(True)
         scroll_area.setFrameShape(QScrollArea.Shape.NoFrame)
         scroll_area.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
@@ -1280,6 +1281,13 @@ class ProgramWorkflowDialog(QWidget):
             page.updateGeometry()
             main_tabs.update()
             QApplication.processEvents()
+
+            # Every newly opened workflow stage starts at the top of the main page.
+            main_window = self.parent()
+            scroll_area = getattr(main_window, "main_scroll_area", None)
+            if scroll_area is not None:
+                scroll_area.verticalScrollBar().setValue(0)
+                QApplication.processEvents()
 
     def open_review_final_window(self) -> None:
         """Show the review tab as soon as the user requests the next stage."""
