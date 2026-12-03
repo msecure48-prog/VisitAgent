@@ -11,13 +11,43 @@ QLabel#appTitle {
  border:1px solid #3475D8; border-radius:12px;
  background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #1746A2,stop:0.52 #2563EB,stop:1 #0E9F9A);
 }
-QTabWidget::pane { background:#FFFFFF; border:1px solid #DCE5F0; border-radius:16px; padding:10px; }
-QTabBar::tab {
- background:#E7EDF7; color:#52627A; border:1px solid transparent;
- border-radius:9px; padding:7px 14px; margin:2px 3px 6px; min-width:100px; font-weight:700;
+QTabWidget::pane {
+ background:#FFFFFF; border:1px solid #DCE5F0; border-radius:16px;
+ padding:12px; top:-1px;
 }
-QTabBar::tab:hover { background:#DCEAFE; color:#1D4ED8; }
-QTabBar::tab:selected { color:white; background:#2563EB; border-color:#1D4ED8; }
+QTabWidget::tab-bar { left:8px; }
+QTabBar {
+ background:transparent; qproperty-drawBase:0;
+}
+QTabBar::tab {
+ background:#E8EEF8; color:#52627A; border:1px solid #D9E3F1;
+ border-bottom:3px solid transparent; border-radius:11px;
+ padding:10px 18px; margin:4px 4px 8px; min-width:112px;
+ min-height:22px; font-weight:750;
+}
+QTabBar::tab:hover {
+ background:#DCEAFE; color:#1D4ED8; border-color:#B8D0F5;
+}
+QTabBar::tab:selected {
+ color:white;
+ background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #2563EB,stop:1 #0E9F9A);
+ border:1px solid #2563EB; border-bottom:3px solid #0E7490;
+}
+QTabBar::close-button {
+ subcontrol-position:right; subcontrol-origin:padding;
+ width:17px; height:17px; margin-left:7px; border-radius:8px;
+ background:rgba(100,116,139,35);
+}
+QTabBar::close-button:hover {
+ background:#FEE2E2; border:1px solid #FCA5A5;
+}
+QTabBar::close-button:pressed { background:#FECACA; }
+QTabBar::tab:selected QTabBar::close-button {
+ background:rgba(255,255,255,48);
+}
+QTabBar::tab:selected QTabBar::close-button:hover {
+ background:#FFFFFF; border:1px solid #FFFFFF;
+}
 QGroupBox {
  background:#FFFFFF; border:1px solid #DCE5F0; border-radius:15px;
  margin-top:16px; padding:18px 14px 14px; font-size:11pt; font-weight:750; color:#1E3A8A;
