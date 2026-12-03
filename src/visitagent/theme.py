@@ -147,8 +147,27 @@ QHeaderView::section {
  padding:10px 7px; font-weight:800;
 }
 QTableWidget::item { padding:7px; border-bottom:1px solid #EDF1F7; }
-QScrollBar:vertical { background:#E9EFF7; width:11px; margin:4px 2px; border-radius:5px; }
-QScrollBar::handle:vertical { background:#A9BCD7; min-height:28px; border-radius:5px; }
+QScrollBar:vertical {
+ background:#E3ECF8; width:17px; margin:3px 3px; border:1px solid #C5D6EB;
+ border-radius:8px;
+}
+QScrollBar::handle:vertical {
+ background:qlineargradient(x1:0,y1:0,x2:1,y2:0,
+  stop:0 #8FAED4, stop:0.28 #D8E9FF, stop:0.52 #AFCDF1, stop:0.78 #DCEBFF, stop:1 #86A9D2);
+ min-height:42px; border:1px solid #7398C4; border-radius:7px;
+}
+QScrollBar::handle:vertical:hover {
+ background:qlineargradient(x1:0,y1:0,x2:1,y2:0,
+  stop:0 #6F9BD0, stop:0.3 #EAF4FF, stop:0.55 #C4DFFF, stop:0.8 #EAF4FF, stop:1 #6F9BD0);
+ border:1px solid #3978C5;
+}
+QScrollBar::handle:vertical:pressed {
+ background:#6D9BD0; border:1px solid #245FA8;
+}
+QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical {
+ height:0; border:0; background:transparent;
+}
+QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical { background:transparent; }
 QToolTip { background:#172554; color:white; border:1px solid #3B82F6; border-radius:6px; padding:6px 9px; }
 """
 
