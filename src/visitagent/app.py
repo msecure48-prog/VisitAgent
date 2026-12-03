@@ -162,13 +162,19 @@ class MainWindow(QMainWindow):
         self.tabs = QTabWidget()
         self.tabs.setTabsClosable(True)
         self.tabs.tabCloseRequested.connect(self._close_tab)
-        self.tabs.addTab(self._build_entry_tab(), "ثبت برنامه")
+        self.entry_page = self._build_entry_tab()
+        self.tabs.addTab(self.entry_page, "ثبت برنامه")
         self.saved_programs_page = self._build_list_tab()
         self.reports_page = self._build_reports_tab()
         self.tabs.addTab(self.saved_programs_page, "برنامه‌های ذخیره‌شده")
         self.tabs.addTab(self.reports_page, "گزارش‌گیری")
-        for tab_index in range(self.tabs.count()):
-            self._install_tab_close_button(tab_index)
+        # These three navigation tabs are permanent and must not show a close control.
+        for fixed_page in (self.entry_page, self.saved_programs_page, self.reports_page):
+            fixed_index = self.tabs.indexOf(fixed_page)
+            if fixed_index >= 0:
+                self.tabs.tabBar().setTabButton(
+                    fixed_index, self.tabs.tabBar().ButtonPosition.RightSide, None
+                )
 
         root = QVBoxLayout()
         root.setContentsMargins(16, 14, 16, 16)
@@ -493,6 +499,12 @@ class MainWindow(QMainWindow):
         if index < 0 or index >= self.tabs.count():
             return
         page = self.tabs.widget(index)
+        if page in (
+            getattr(self, "entry_page", None),
+            getattr(self, "saved_programs_page", None),
+            getattr(self, "reports_page", None),
+        ):
+            return
         self.tabs.removeTab(index)
         if page is not None and page in getattr(self, "workflow_stage_pages", []):
             # Explicitly transfer ownership to the controller. This prevents
