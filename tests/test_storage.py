@@ -89,7 +89,7 @@ def test_invalid_step_status_is_rejected(tmp_path):
 
 
 
-def test_visit_program_skips_review_step(tmp_path):
+def test_visit_program_keeps_review_step_enabled(tmp_path):
     store = LocalStore(tmp_path / "visitagent.sqlite3")
     program_id = store.create_program(
         "VISIT-001",
@@ -101,7 +101,7 @@ def test_visit_program_skips_review_step(tmp_path):
         inspection_type="بازدید عادی",
     )
     steps = {row["step_key"]: row["status"] for row in store.list_steps(program_id)}
-    assert steps["review"] == "skipped"
+    assert steps["review"] == "pending"
     assert steps["group"] == "pending"
 
 
@@ -184,19 +184,15 @@ def test_review_target_and_checklist_are_persisted(tmp_path):
     assert items[0]["superior_rank"] == "0"
 
 
-def test_visit_program_cannot_have_review_target(tmp_path):
+def test_visit_program_can_have_review_target(tmp_path):
     store = LocalStore(tmp_path / "visitagent.sqlite3")
     program_id = store.create_program(
         "VISIT-002", visitor_unit="الف", visited_unit="ب",
         start_date="1405/09/12", end_date="1405/09/13",
         program_type="بازدید", inspection_type="بازدید عادی",
     )
-    try:
-        store.add_review_target(program_id, "PERSON-02", "1405/09/13")
-    except ValueError as exc:
-        assert "do not have a review target" in str(exc)
-    else:
-        raise AssertionError("Visit programs must not create review targets.")
+    target_id = store.add_review_target(program_id, "PERSON-02", "1405/09/13")
+    assert store.list_review_targets(program_id)[0]["id"] == target_id
 
 
 def test_review_date_must_equal_program_end_date(tmp_path):
@@ -491,7 +487,7 @@ def test_program_step_preferences_skip_disabled_and_restore_enabled(tmp_path):
     assert agreement_step["status"] == "pending"
 
 
-def test_visit_review_remains_skipped_even_when_enabled(tmp_path):
+def test_visit_review_remains_enabled_by_default(tmp_path):
     store = LocalStore(tmp_path / "visitagent.sqlite3")
     program_id = store.create_program(
         "VISIT-PREF", visitor_unit="الف", visited_unit="ب",
@@ -501,7 +497,7 @@ def test_visit_review_remains_skipped_even_when_enabled(tmp_path):
     preferences = store.get_step_preferences(program_id)
     assert preferences["review"] is True
     review_step = next(row for row in store.list_steps(program_id) if row["step_key"] == "review")
-    assert review_step["status"] == "skipped"
+    assert review_step["status"] == "pending"
 
 
 
@@ -596,19 +592,19 @@ def test_organization_step_cannot_be_completed_without_saved_details(tmp_path):
     assert steps["organization"]["status"] == "completed"
 
 
-def test_visit_review_cannot_be_marked_completed(tmp_path):
+def test_visit_review_can_be_completed_with_five_checklist_items(tmp_path):
     store = LocalStore(tmp_path / "visitagent.sqlite3")
     program_id = store.create_program(
         "VISIT-REVIEW-COMPLETE", visitor_unit="الف", visited_unit="ب",
         start_date="1405/09/12", end_date="1405/09/13",
         program_type="بازدید", inspection_type="بازدید عادی",
     )
-    try:
-        store.update_step(program_id, "review", "completed")
-    except ValueError as exc:
-        assert "not applicable to visit programs" in str(exc)
-    else:
-        raise AssertionError("Review must remain inapplicable to visit programs.")
+    target_id = store.add_review_target(program_id, "VISIT-REV", "1405/09/13")
+    for index in range(5):
+        store.add_review_item(target_id, f"بند {index + 1}", 90, 3.5, item_order=index + 1)
+    store.update_step(program_id, "review", "completed")
+    steps = {row["step_key"]: row for row in store.list_steps(program_id)}
+    assert steps["review"]["status"] == "completed"
 
 
 def test_review_item_can_be_updated_and_deleted(tmp_path):
