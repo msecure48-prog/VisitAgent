@@ -496,11 +496,8 @@ class LocalStore:
         self, program_id: int, target_code: str, review_date: str
     ) -> int:
         code = target_code.strip()
-        date_value = review_date.strip()
         if not code:
             raise ValueError("target_code cannot be empty")
-        if not date_value:
-            raise ValueError("review_date cannot be empty")
         with self.connect() as connection:
             program = connection.execute(
                 "SELECT program_type, end_date FROM programs WHERE id = ?",
@@ -510,8 +507,11 @@ class LocalStore:
                 raise ValueError("Program was not found.")
             if program["program_type"] == "بازدید":
                 raise ValueError("Visit programs do not have a review target.")
-            if date_value != program["end_date"]:
-                raise ValueError("Review date must match the program end date.")
+            # Review date is defined by the program end date; always persist
+            # that canonical value instead of trusting a separately formatted UI value.
+            date_value = str(program["end_date"]).strip()
+            if not date_value:
+                raise ValueError("Program end date is not set.")
             cursor = connection.execute(
                 """INSERT INTO review_targets (program_id, target_code, review_date)
                    VALUES (?, ?, ?)""",
