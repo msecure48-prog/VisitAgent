@@ -172,7 +172,7 @@ class LocalStore:
         sql = f"INSERT INTO programs ({', '.join(columns)}) VALUES ({placeholders})"
         preferences = {
             key: bool((step_preferences or {}).get(
-                key, key not in {"commendations", "discipline"}
+                key, True
             ))
             for key, _ in WORKFLOW_STEPS
         }
@@ -215,7 +215,7 @@ class LocalStore:
             ).fetchall()
         found = {row["step_key"]: bool(row["enabled"]) for row in rows}
         return {
-            key: found.get(key, key not in {"commendations", "discipline"})
+            key: found.get(key, True)
             for key, _ in WORKFLOW_STEPS
         }
 
@@ -234,7 +234,7 @@ class LocalStore:
                 raise ValueError("Program was not found.")
             for key, _ in WORKFLOW_STEPS:
                 enabled = preferences.get(
-                    key, key not in {"commendations", "discipline"}
+                    key, True
                 )
                 connection.execute(
                     """INSERT INTO program_step_preferences (program_id, step_key, enabled)
