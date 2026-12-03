@@ -44,7 +44,7 @@ from visitagent.file_types import REPORT_FILE_EXTENSIONS
 from visitagent.demo_data import create_demo_program
 from visitagent.report_files import copy_report_file, sha256_file
 from visitagent.storage import LocalStore, WORKFLOW_STEPS
-from visitagent.document_reader import extract_agreement_descriptions, extract_review_document_text, extract_review_items
+from visitagent.document_reader import extract_agreement_descriptions, extract_review_items
 from visitagent.reports import ReportDialog
 from visitagent.theme import apply_application_theme, decorate_window
 
@@ -718,18 +718,6 @@ class ProgramWorkflowDialog(QWidget):
         target_form.addRow("کد / شماره بازبینه:", self.review_target_code)
         target_form.addRow("تاریخ بازبینه:", self.review_date_input)
         review_layout.addLayout(target_form)
-        review_file_hint = QLabel(
-            "فایل Word بازبینه را می‌توانید برای پیش‌نمایش متن و جدول‌ها باز کنید. تا زمان تأیید ساختار واقعی فایل، نمرات و توضیحات به‌صورت خودکار به فیلدها نگاشت یا ثبت نمی‌شوند."
-        )
-        review_file_hint.setWordWrap(True)
-        review_layout.addWidget(review_file_hint)
-        self.review_document_view = QTextEdit()
-        self.review_document_view.setReadOnly(True)
-        self.review_document_view.setMinimumHeight(260)
-        self.review_document_view.setPlaceholderText(
-            "پس از ورود به مرحله سوم، محتوای فایل Word بارگذاری‌شده در این قسمت نمایش داده می‌شود."
-        )
-        review_layout.addWidget(self.review_document_view)
         add_target = QPushButton("ثبت بازبینه")
         add_target.clicked.connect(self.add_review_target)
         review_layout.addWidget(add_target, alignment=Qt.AlignmentFlag.AlignLeft)
@@ -919,8 +907,6 @@ class ProgramWorkflowDialog(QWidget):
     def open_review_final_window(self) -> None:
         """Navigate to stage three, which contains the selected review section."""
         self.refresh()
-        if self.review_stage_page is not None:
-            self.load_review_document_inline()
             if getattr(self, "main_tabs", None) is not None:
                 self.main_tabs.setCurrentWidget(self.review_stage_page)
             else:
@@ -1142,59 +1128,6 @@ class ProgramWorkflowDialog(QWidget):
             return
         self.refresh()
 
-    def load_review_document_inline(self) -> None:
-        """Load the Word review file selected on the initial program form into stage three."""
-        saved_files = self.store.list_source_files(self.program_id, "review")
-        file_path = saved_files[-1]["stored_path"] if saved_files else ""
-        if not file_path:
-            self.review_document_view.setPlainText(
-                "برای این برنامه فایل Word بازبینه در مرحله ثبت برنامه بارگذاری نشده است."
-            )
-            return
-        try:
-            extracted_text = extract_review_document_text(file_path)
-        except (OSError, ValueError) as exc:
-            self.review_document_view.setPlainText(
-                f"خواندن فایل بازبینه ناموفق بود: {exc}"
-            )
-            return
-        self.review_document_view.setPlainText(extracted_text or "محتوای متنی قابل نمایش در فایل پیدا نشد.")
-
-    def preview_review_docx(self) -> None:
-        saved_files = self.store.list_source_files(self.program_id, "review")
-        file_path = saved_files[-1]["stored_path"] if saved_files else ""
-        if not file_path:
-            file_path, _ = QFileDialog.getOpenFileName(
-                self, "انتخاب فایل Word بازبینه", "", "Word Document (*.docx)"
-            )
-        if not file_path:
-            return
-        try:
-            extracted_text = extract_review_document_text(file_path)
-        except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, "خواندن فایل بازبینه ناموفق بود", str(exc))
-            return
-
-        dialog = QDialog(self)
-        dialog.setWindowTitle("پیش‌نمایش محتوای Word بازبینه")
-        dialog.resize(760, 560)
-        layout = QVBoxLayout(dialog)
-        notice = QLabel(
-            "این پیش‌نمایش برای بررسی متن فایل است؛ تا زمان تأیید قالب واقعی، "
-            "اطلاعات به‌صورت خودکار در فیلدهای بازبینه ثبت نمی‌شوند."
-        )
-        notice.setWordWrap(True)
-        text_view = QTextEdit()
-        text_view.setReadOnly(True)
-        text_view.setPlainText(extracted_text)
-        close_button = QPushButton("بستن")
-        close_button.clicked.connect(dialog.accept)
-        layout.addWidget(notice)
-        layout.addWidget(text_view)
-        layout.addWidget(close_button, alignment=Qt.AlignmentFlag.AlignLeft)
-        dialog.setLayout(layout)
-        dialog.exec()
-
     def refresh_review_targets(self) -> None:
         current_id = self.review_target_combo.currentData()
         self.review_target_combo.blockSignals(True)
@@ -1225,23 +1158,6 @@ class ProgramWorkflowDialog(QWidget):
             QMessageBox.warning(self, "خواندن فایل بازبینه ناموفق", str(exc))
             return
 
-        preview_lines = []
-        for index, item in enumerate(imported_items, start=1):
-            preview_lines.append(
-                f"{index}. {item['item_text']} | نمره: {item['score']:g} | "
-                f"کیفیت: {item['execution_quality']:g} | خودی: {item['own_rank']} | "
-                f"مافوق: {item['superior_rank']} | اقدامات: {item['notes']}"
-            )
-        answer = QMessageBox.question(
-            self, "تأیید اطلاعات بازبینه",
-            f"{len(imported_items)} ردیف از فایل Word استخراج شد.\n\n"
-            + "\n".join(preview_lines)
-            + "\n\nپس از تأیید، کد بازبینه و تاریخ پایان برنامه ثبت و ردیف‌ها به جدول افزوده می‌شوند.",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
-        )
-        if answer != QMessageBox.StandardButton.Yes:
-            return
         try:
             target_id = self.store.add_review_target(
                 self.program_id, self.review_target_code.text(),
