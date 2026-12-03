@@ -886,10 +886,10 @@ class ProgramWorkflowDialog(QWidget):
     def open_review_final_window(self) -> None:
         """Navigate to stage three, which contains the selected review section."""
         self.refresh()
-            if getattr(self, "main_tabs", None) is not None:
-                self.main_tabs.setCurrentWidget(self.review_stage_page)
-            else:
-                self.workflow_tabs.setCurrentWidget(self.review_stage_page)
+        if getattr(self, "main_tabs", None) is not None:
+            self.main_tabs.setCurrentWidget(self.review_stage_page)
+        else:
+            self.workflow_tabs.setCurrentWidget(self.review_stage_page)
 
     def open_status_window(self) -> None:
         """Navigate to the final status and execution tab."""
