@@ -11,8 +11,8 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 import re
 
-from PySide6.QtCore import QCalendar, QDate, QLocale, Qt
-from PySide6.QtGui import QAction, QColor, QFont, QPageLayout, QTextCharFormat, QTextDocument
+from PySide6.QtCore import QCalendar, QDate, QLocale, QRectF, Qt
+from PySide6.QtGui import QAction, QColor, QFont, QPageLayout, QPainter, QTextCharFormat, QTextDocument
 from PySide6.QtPrintSupport import QPrintDialog, QPrinter
 from visitagent.theme import decorate_window
 
@@ -101,6 +101,29 @@ def create_report_document(rows: Iterable[object]) -> QTextDocument:
     document.setDefaultFont(QFont("Tahoma", 8))
     document.setHtml(build_report_html(rows))
     return document
+
+
+def render_report_to_printer(document: QTextDocument, printer: QPrinter) -> None:
+    """Render a paginated QTextDocument without the removed QTextDocument.print API."""
+    page_rect = printer.pageRect(QPrinter.Unit.Point)
+    document.setPageSize(page_rect.size())
+    painter = QPainter()
+    if not painter.begin(printer):
+        raise RuntimeError("امکان شروع فرایند چاپ یا ساخت PDF وجود ندارد.")
+    try:
+        page_count = max(1, document.pageCount())
+        for page_index in range(page_count):
+            painter.save()
+            painter.translate(page_rect.left(), page_rect.top() - page_index * page_rect.height())
+            document.drawContents(
+                painter,
+                QRectF(0, page_index * page_rect.height(), page_rect.width(), page_rect.height()),
+            )
+            painter.restore()
+            if page_index + 1 < page_count and not printer.newPage():
+                raise RuntimeError("ایجاد صفحه بعدی در فایل خروجی ناموفق بود.")
+    finally:
+        painter.end()
 
 
 class JalaliReportDateEdit(QLineEdit):
@@ -341,7 +364,7 @@ class ReportDialog(QWidget):
         printer.setOutputFileName(destination)
         document = create_report_document(self.rows)
         try:
-            document.print(printer)
+            render_report_to_printer(document, printer)
         except Exception as exc:
             QMessageBox.critical(self, "ساخت PDF ناموفق", str(exc))
             return
@@ -356,7 +379,10 @@ class ReportDialog(QWidget):
         dialog = QPrintDialog(printer, self)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
-        create_report_document(self.rows).print(printer)
+        try:
+            render_report_to_printer(create_report_document(self.rows), printer)
+        except Exception as exc:
+            QMessageBox.critical(self, "چاپ ناموفق", str(exc))
 
     def export_excel(self) -> None:
         if not self.rows:
