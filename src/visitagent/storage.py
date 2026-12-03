@@ -438,17 +438,6 @@ class LocalStore:
                        LIMIT 1""",
                     (program_id,),
                 ).fetchone()
-                if program is None:
-                    raise ValueError("Program was not found.")
-                complete_target = connection.execute(
-                        """SELECT 1 FROM review_targets AS target
-                       JOIN review_items AS item ON item.target_id = target.id
-                       WHERE target.program_id = ?
-                       GROUP BY target.id
-                       HAVING COUNT(item.id) >= 5
-                       LIMIT 1""",
-                    (program_id,),
-                ).fetchone()
                 if complete_target is None:
                     raise ValueError(
                         "The review step requires a saved review target with at least five checklist items."
