@@ -844,7 +844,18 @@ class ProgramWorkflowDialog(QWidget):
 
         stage_three_page = QWidget()
         stage_three_layout = QVBoxLayout(stage_three_page)
-        stage_three_layout.addWidget(self.review_box)
+        review_program = self.store.get_program(self.program_id)
+        review_enabled = (
+            self.step_preferences.get("review", True)
+            and bool(review_program)
+            and review_program["program_type"] != "بازدید"
+        )
+        if review_enabled:
+            stage_three_layout.addWidget(self.review_box)
+        else:
+            review_note = QLabel("برای این برنامه ثبت بازبینه لازم نیست یا این بخش در مرحله ثبت برنامه غیرفعال شده است.")
+            review_note.setWordWrap(True)
+            stage_three_layout.addWidget(review_note)
         stage_three_layout.addStretch(1)
         to_final_button = QPushButton("ادامه به مرحله نهایی")
         to_final_button.setObjectName("primaryActionButton")
