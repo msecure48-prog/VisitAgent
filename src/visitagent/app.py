@@ -727,7 +727,7 @@ class ProgramWorkflowDialog(QWidget):
         review_layout.addWidget(self.review_target_combo)
         self.review_items_table = QTableWidget(0, 7)
         self.review_items_table.setHorizontalHeaderLabels(
-            ["متن بند", "نمره", "کیفیت", "رده خودی", "رده مافوق", "توضیحات", "ردیف"]
+            ["ردیف", "متن بند", "نمره", "کیفیت", "رده خودی", "رده مافوق", "توضیحات"]
         )
         self.review_items_table.horizontalHeader().setStretchLastSection(True)
         self.review_items_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
@@ -1188,12 +1188,12 @@ class ProgramWorkflowDialog(QWidget):
         self.review_items_table.setRowCount(len(rows))
         for row_index, row in enumerate(rows):
             values = (
-                row["item_text"], row["score"], row["execution_quality"],
-                row["own_rank"], row["superior_rank"], row["notes"], row["item_order"],
+                row["item_order"], row["item_text"], row["score"],
+                row["execution_quality"], row["own_rank"], row["superior_rank"], row["notes"],
             )
             for column, value in enumerate(values):
                 cell = QTableWidgetItem(str(value))
-                if column == 0:
+                if column == 1:
                     cell.setData(Qt.ItemDataRole.UserRole, int(row["id"]))
                 self.review_items_table.setItem(row_index, column, cell)
 
@@ -1202,7 +1202,7 @@ class ProgramWorkflowDialog(QWidget):
         if row < 0:
             QMessageBox.information(self, "انتخاب بند", "ابتدا یک بند بازبینه را انتخاب کنید.")
             return None
-        item = self.review_items_table.item(row, 0)
+        item = self.review_items_table.item(row, 1)
         return int(item.data(Qt.ItemDataRole.UserRole)) if item else None
 
     def edit_review_item(self) -> None:
@@ -1211,7 +1211,7 @@ class ProgramWorkflowDialog(QWidget):
             return
         row_index = self.review_items_table.currentRow()
         current = [self.review_items_table.item(row_index, col).text()
-                   for col in range(6)]
+                   for col in range(1, 7)]
         item_text, accepted = QInputDialog.getMultiLineText(
             self, "ویرایش بند بازبینه", "متن بند:", current[0]
         )
