@@ -732,37 +732,14 @@ class ProgramWorkflowDialog(QWidget):
         self.review_items_table.horizontalHeader().setStretchLastSection(True)
         self.review_items_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.review_items_table.cellClicked.connect(self.show_review_cell_text)
+        self.review_items_table.cellDoubleClicked.connect(
+            lambda _row, _column: self.edit_review_item()
+        )
         review_layout.addWidget(self.review_items_table)
-        item_form = QFormLayout()
-        self.review_item_text = QLineEdit()
-        self.review_item_score = QDoubleSpinBox()
-        self.review_item_score.setRange(0, 100)
-        self.review_item_score.setDecimals(2)
-        self.review_item_quality = QDoubleSpinBox()
-        self.review_item_quality.setRange(0, 4)
-        self.review_item_quality.setDecimals(2)
-        self.review_own_rank = QLineEdit()
-        self.review_superior_rank = QLineEdit()
-        self.review_notes = QLineEdit()
-        item_form.addRow("متن بند بازبینه:", self.review_item_text)
-        item_form.addRow("نمره (۰ تا ۱۰۰):", self.review_item_score)
-        item_form.addRow("کیفیت اجرا (۰ تا ۴):", self.review_item_quality)
-        item_form.addRow("رده خودی:", self.review_own_rank)
-        item_form.addRow("رده مافوق:", self.review_superior_rank)
-        item_form.addRow("توضیحات:", self.review_notes)
-        review_layout.addLayout(item_form)
         review_actions = QHBoxLayout()
-        add_review_item = QPushButton("ثبت بند بازبینه")
-        add_review_item.setObjectName("primaryActionButton")
-        add_review_item.clicked.connect(self.add_review_item)
-        edit_review_item = QPushButton("ویرایش بند انتخاب‌شده")
-        edit_review_item.setObjectName("secondaryActionButton")
-        edit_review_item.clicked.connect(self.edit_review_item)
         delete_review_item = QPushButton("حذف بند انتخاب‌شده")
         delete_review_item.setObjectName("dangerActionButton")
         delete_review_item.clicked.connect(self.delete_review_item)
-        review_actions.addWidget(add_review_item)
-        review_actions.addWidget(edit_review_item)
         review_actions.addWidget(delete_review_item)
         review_actions.addStretch(1)
         review_layout.addLayout(review_actions)
@@ -1289,28 +1266,6 @@ class ProgramWorkflowDialog(QWidget):
         if answer == QMessageBox.StandardButton.Yes:
             self.store.delete_review_item(item_id)
             self.refresh_review_items()
-
-    def add_review_item(self) -> None:
-        target_id = self.review_target_combo.currentData()
-        if target_id is None:
-            QMessageBox.information(self, "انتخاب بازبینه", "ابتدا بازبینه را ثبت و انتخاب کنید.")
-            return
-        next_order = self.review_items_table.rowCount() + 1
-        try:
-            self.store.add_review_item(
-                target_id, self.review_item_text.text(),
-                self.review_item_score.value(), self.review_item_quality.value(),
-                self.review_own_rank.text(), self.review_superior_rank.text(),
-                self.review_notes.text(), next_order,
-            )
-        except ValueError as exc:
-            QMessageBox.warning(self, "ثبت بند ناموفق", str(exc))
-            return
-        self.review_item_text.clear()
-        self.review_own_rank.clear()
-        self.review_superior_rank.clear()
-        self.review_notes.clear()
-        self.refresh_review_items()
 
     def import_agreements_from_docx(self) -> None:
         saved_files = self.store.list_source_files(self.program_id, "agreement")
