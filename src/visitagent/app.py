@@ -1203,9 +1203,6 @@ class ProgramWorkflowDialog(QWidget):
                     cell.setFlags(cell.flags() | Qt.ItemFlag.ItemIsEditable)
                 if offset == 2:
                     cell.setData(Qt.ItemDataRole.UserRole, int(row["id"]))
-                if not enabled:
-                    cell.setForeground(QColor("#8F3F49"))
-                    cell.setBackground(QColor("#FFF0F1"))
                 self.review_items_table.setItem(row_index, offset, cell)
         self.review_items_table.blockSignals(False)
 
@@ -1221,15 +1218,8 @@ class ProgramWorkflowDialog(QWidget):
                 QMessageBox.warning(self, "تغییر وضعیت بند ناموفق", str(exc))
                 self.refresh_review_items()
                 return
-            row_index = item.row()
-            foreground = QColor("#222222") if enabled else QColor("#8F3F49")
             background = QColor("#FFFFFF") if enabled else QColor("#FFF0F1")
             item.setBackground(background)
-            for column in range(1, self.review_items_table.columnCount()):
-                cell = self.review_items_table.item(row_index, column)
-                if cell is not None:
-                    cell.setForeground(foreground)
-                    cell.setBackground(background)
             return
 
         # ستون شماره ردیف فقط نمایشی است؛ سایر ستون‌های محتوایی مستقیم ذخیره می‌شوند.
