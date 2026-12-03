@@ -167,6 +167,8 @@ class MainWindow(QMainWindow):
         self.reports_page = self._build_reports_tab()
         self.tabs.addTab(self.saved_programs_page, "برنامه‌های ذخیره‌شده")
         self.tabs.addTab(self.reports_page, "گزارش‌گیری")
+        for tab_index in range(self.tabs.count()):
+            self._install_tab_close_button(tab_index)
 
         root = QVBoxLayout()
         root.setContentsMargins(16, 14, 16, 16)
@@ -458,6 +460,25 @@ class MainWindow(QMainWindow):
         self.refresh_programs()
         self._start_program_workflow(program_id)
 
+    def _install_tab_close_button(self, index: int) -> None:
+        """Install a compact, consistently styled × control on a tab."""
+        if index < 0 or index >= self.tabs.count():
+            return
+        page = self.tabs.widget(index)
+        close_button = QPushButton("×")
+        close_button.setObjectName("tabCloseButton")
+        close_button.setToolTip("بستن این تب")
+        close_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        close_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        close_button.setFixedSize(20, 20)
+        close_button.clicked.connect(
+            lambda checked=False, target=page: self._close_tab(self.tabs.indexOf(target))
+            if self.tabs.indexOf(target) >= 0 else None
+        )
+        self.tabs.tabBar().setTabButton(
+            index, self.tabs.tabBar().ButtonPosition.RightSide, close_button
+        )
+
     def _close_tab(self, index: int) -> None:
         """Close a tab while keeping workflow pages owned by their controller."""
         if index < 0 or index >= self.tabs.count():
@@ -507,6 +528,7 @@ class MainWindow(QMainWindow):
                 controller.workflow_tabs.removeTab(inner_index)
             stage_page.setParent(None)
             self.tabs.insertTab(1, stage_page, "مرحله دوم | اطلاعات برنامه")
+            self._install_tab_close_button(self.tabs.indexOf(stage_page))
             self.workflow_stage_pages.append(stage_page)
             controller.main_tabs = self.tabs
             self.tabs.setCurrentWidget(controller.stage_two_page)
@@ -929,6 +951,7 @@ class ProgramWorkflowDialog(QWidget):
                 )
                 insert_at = review_index + 1 if review_index >= 0 else stage_two_index + 1
             main_tabs.insertTab(insert_at, page, title)
+            self._install_tab_close_button(main_tabs.indexOf(page))
 
         main_tabs.setCurrentWidget(page)
 
