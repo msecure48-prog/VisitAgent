@@ -1118,6 +1118,9 @@ class ProgramWorkflowDialog(QWidget):
 
     def clear_stage_data(self, stage_key: str) -> None:
         """Clear only the data and widgets belonging to the closed stage tab."""
+        # Load the program record before branching so every stage-cleanup path
+        # has a defined record available (including the final stage).
+        program = self.store.get_program(self.program_id)
         self.store.clear_workflow_stage_data(self.program_id, stage_key)
 
         if stage_key == "stage_one":
@@ -1143,7 +1146,6 @@ class ProgramWorkflowDialog(QWidget):
 
         elif stage_key == "stage_two":
             self.review_target_code.clear()
-            program = self.store.get_program(self.program_id)
             end_date = str(program["end_date"] or "") if program else ""
             self.review_date_input.setText(
                 end_date.translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
