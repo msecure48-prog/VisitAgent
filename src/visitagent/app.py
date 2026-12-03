@@ -2035,12 +2035,22 @@ class ProgramWorkflowDialog(QWidget):
             if items:
                 enabled_count = sum(1 for item in items if bool(item["enabled"]))
                 disabled_count = len(items) - enabled_count
-                mark_saved(
-                    "review",
+                review_details = (
                     f'بازبینه «{target["target_code"]}» با {len(items)} بند ذخیره شد؛ '
                     f"{enabled_count} بند فعال و {disabled_count} بند غیرفعال است. "
-                    "ثبت در سامانه اداره هنوز انجام نشده است.",
+                    "ثبت در سامانه اداره هنوز انجام نشده است."
                 )
+                if len(items) >= 5:
+                    mark_saved("review", review_details)
+                else:
+                    # Fewer than five checklist items are saved progress, not
+                    # a completed review step. Keep refresh non-blocking.
+                    self.store.update_step(
+                        self.program_id,
+                        "review",
+                        "in_progress",
+                        review_details + " برای تکمیل مرحله حداقل پنج بند لازم است.",
+                    )
 
         report_files = self.store.list_source_files(self.program_id, "report")
         if report_files and preferences.get("report", True):
