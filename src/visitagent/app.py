@@ -704,12 +704,12 @@ class MainWindow(QMainWindow):
         if gm > 1 and gregorian_leap:
             days += 1
 
-        days += 79
+        days -= 79
         jy = 979 + 33 * (days // 12053)
         days %= 12053
         jy += 4 * (days // 1461)
         days %= 1461
-        if days > 365:
+        if days >= 366:
             jy += (days - 1) // 365
             days = (days - 1) % 365
 
