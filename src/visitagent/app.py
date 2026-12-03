@@ -488,7 +488,9 @@ class MainWindow(QMainWindow):
                 stage_specs.append((controller.review_stage_page, "مرحله سوم | بازبینه"))
             stage_specs.append((controller.status_page, "مرحله نهایی | بررسی و اجرا"))
             for offset, (stage_page, title) in enumerate(stage_specs, start=1):
-                controller.workflow_tabs.removeWidget(stage_page)
+                inner_index = controller.workflow_tabs.indexOf(stage_page)
+                if inner_index >= 0:
+                    controller.workflow_tabs.removeTab(inner_index)
                 stage_page.setParent(None)
                 self.tabs.insertTab(offset, stage_page, title)
                 self.workflow_stage_pages.append(stage_page)
