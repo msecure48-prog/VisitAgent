@@ -596,11 +596,17 @@ class ProgramWorkflowDialog(QWidget):
         self.store = store
         self.program_id = program_id
         self.step_preferences = self.store.get_step_preferences(self.program_id)
+        self.status_dialog = QDialog(self)
+        self.status_dialog.setWindowTitle("وضعیت کلی مراحل پرونده")
+        self.status_dialog.resize(850, 520)
+        status_layout = QVBoxLayout(self.status_dialog)
+        status_layout.addWidget(QLabel("وضعیت هفت مرحله برای بررسی نهایی پیش از اجرای ایجنت"))
         self.step_table = QTableWidget(0, 3)
         self.step_table.setHorizontalHeaderLabels(["مرحله", "وضعیت", "شرح / نتیجه"])
         self.step_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.step_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.step_table.horizontalHeader().setStretchLastSection(True)
+        status_layout.addWidget(self.step_table)
         self.status_input = QComboBox()
         for label, value in [
             ("در انتظار", "pending"), ("در حال انجام", "in_progress"),
@@ -609,8 +615,16 @@ class ProgramWorkflowDialog(QWidget):
             self.status_input.addItem(label, value)
         self.detail_input = QLineEdit()
         self.detail_input.setPlaceholderText("یادداشت یا نتیجه این مرحله")
+        status_form = QFormLayout()
+        status_form.addRow("وضعیت جدید:", self.status_input)
+        status_form.addRow("شرح / نتیجه:", self.detail_input)
+        status_layout.addLayout(status_form)
         save_step = QPushButton("ذخیره وضعیت مرحله انتخاب‌شده")
         save_step.clicked.connect(self.save_step)
+        status_layout.addWidget(save_step, alignment=Qt.AlignmentFlag.AlignLeft)
+        close_status = QPushButton("بستن")
+        close_status.clicked.connect(self.status_dialog.hide)
+        status_layout.addWidget(close_status, alignment=Qt.AlignmentFlag.AlignLeft)
         organization_box = QGroupBox("۱. سازماندهی")
         self.organization_box = organization_box
         organization_form = QFormLayout()
@@ -751,18 +765,15 @@ class ProgramWorkflowDialog(QWidget):
             if self.parent() is not None and hasattr(self.parent(), "tabs") else None
         )
         layout.addWidget(back_button, alignment=Qt.AlignmentFlag.AlignLeft)
-        layout.addWidget(QLabel("هفت مرحله پرونده — وضعیت‌ها به‌صورت محلی ذخیره می‌شوند."))
-        layout.addWidget(self.step_table)
+        status_button = QPushButton("مشاهده وضعیت کلی ۷ مرحله")
+        status_button.setObjectName("secondaryActionButton")
+        status_button.clicked.connect(self.open_status_window)
+        layout.addWidget(status_button, alignment=Qt.AlignmentFlag.AlignLeft)
         layout.addWidget(organization_box, alignment=Qt.AlignmentFlag.AlignLeft)
         layout.addWidget(self.review_box)
         layout.addWidget(self.agreements_box)
         layout.addWidget(self.commendations_box)
         layout.addWidget(self.discipline_box)
-        form = QFormLayout()
-        form.addRow("وضعیت جدید:", self.status_input)
-        form.addRow("شرح / نتیجه:", self.detail_input)
-        layout.addLayout(form)
-        layout.addWidget(save_step, alignment=Qt.AlignmentFlag.AlignLeft)
         layout.addWidget(self.personnel_box)
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         content_widget = QWidget()
@@ -785,6 +796,12 @@ class ProgramWorkflowDialog(QWidget):
         self._load_initial_agreements()
         self.refresh()
         decorate_window(self)
+
+    def open_status_window(self) -> None:
+        self.refresh()
+        self.status_dialog.show()
+        self.status_dialog.raise_()
+        self.status_dialog.activateWindow()
 
     def _apply_step_preferences(self) -> None:
         """Hide disabled section editors and keep them out of the workflow."""
