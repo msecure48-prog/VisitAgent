@@ -820,6 +820,7 @@ class ProgramWorkflowDialog(QWidget):
 
         actions_row = QWidget()
         actions_row.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        self.actions_row = actions_row
         actions_row_layout = QHBoxLayout(actions_row)
         actions_row_layout.setContentsMargins(0, 0, 0, 0)
         actions_row_layout.setSpacing(12)
@@ -836,35 +837,38 @@ class ProgramWorkflowDialog(QWidget):
         stage_two_layout.addWidget(actions_row)
         stage_two_layout.addWidget(self.agreements_box)
         stage_two_layout.addStretch(1)
-        to_review_button = QPushButton("ادامه به مرحله سوم: بازبینه")
-        to_review_button.setObjectName("primaryActionButton")
-        to_review_button.setMinimumHeight(42)
-        to_review_button.clicked.connect(self.open_review_final_window)
-        stage_two_layout.addWidget(to_review_button, alignment=Qt.AlignmentFlag.AlignHCenter)
-
-        stage_three_page = QWidget()
-        stage_three_layout = QVBoxLayout(stage_three_page)
         review_program = self.store.get_program(self.program_id)
-        review_enabled = (
+        self.review_stage_enabled = (
             self.step_preferences.get("review", True)
             and bool(review_program)
             and review_program["program_type"] != "بازدید"
         )
-        if review_enabled:
-            stage_three_layout.addWidget(self.review_box)
-        else:
-            review_note = QLabel("برای این برنامه ثبت بازبینه لازم نیست یا این بخش در مرحله ثبت برنامه غیرفعال شده است.")
-            review_note.setWordWrap(True)
-            stage_three_layout.addWidget(review_note)
-        stage_three_layout.addStretch(1)
-        to_final_button = QPushButton("ادامه به مرحله نهایی")
-        to_final_button.setObjectName("primaryActionButton")
-        to_final_button.setMinimumHeight(42)
-        to_final_button.clicked.connect(self.open_status_window)
-        stage_three_layout.addWidget(to_final_button, alignment=Qt.AlignmentFlag.AlignHCenter)
+
+        to_review_button = QPushButton(
+            "ادامه به مرحله سوم: بازبینه" if self.review_stage_enabled
+            else "ادامه به مرحله نهایی"
+        )
+        to_review_button.setObjectName("primaryActionButton")
+        to_review_button.setMinimumHeight(42)
+        to_review_button.clicked.connect(self.continue_from_stage_two)
+        stage_two_layout.addWidget(to_review_button, alignment=Qt.AlignmentFlag.AlignHCenter)
 
         self.workflow_tabs.addTab(stage_two_page, "مرحله دوم | اطلاعات برنامه")
-        self.workflow_tabs.addTab(stage_three_page, "مرحله سوم | بازبینه")
+        if self.review_stage_enabled:
+            stage_three_page = QWidget()
+            stage_three_layout = QVBoxLayout(stage_three_page)
+            stage_three_layout.addWidget(self.review_box)
+            stage_three_layout.addStretch(1)
+            to_final_button = QPushButton("ادامه به مرحله نهایی")
+            to_final_button.setObjectName("primaryActionButton")
+            to_final_button.setMinimumHeight(42)
+            to_final_button.clicked.connect(self.open_status_window)
+            stage_three_layout.addWidget(to_final_button, alignment=Qt.AlignmentFlag.AlignHCenter)
+            self.review_stage_page = stage_three_page
+            self.workflow_tabs.addTab(stage_three_page, "مرحله سوم | بازبینه")
+        else:
+            self.review_stage_page = None
+
         self.workflow_tabs.addTab(self.status_page, "مرحله نهایی | بررسی و اجرا")
 
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
@@ -884,15 +888,23 @@ class ProgramWorkflowDialog(QWidget):
         self.refresh()
         decorate_window(self)
 
+    def continue_from_stage_two(self) -> None:
+        """Skip the review tab entirely when it was not selected or is not required."""
+        if self.review_stage_enabled and self.review_stage_page is not None:
+            self.open_review_final_window()
+        else:
+            self.open_status_window()
+
     def open_review_final_window(self) -> None:
-        """Navigate to stage three, which contains the review structure."""
+        """Navigate to stage three, which contains the selected review section."""
         self.refresh()
-        self.workflow_tabs.setCurrentIndex(1)
+        if self.review_stage_page is not None:
+            self.workflow_tabs.setCurrentWidget(self.review_stage_page)
 
     def open_status_window(self) -> None:
         """Navigate to the final status and execution tab."""
         self.refresh()
-        self.workflow_tabs.setCurrentIndex(2)
+        self.workflow_tabs.setCurrentWidget(self.status_page)
 
     def run_agent(self) -> None:
         answer = QMessageBox.question(
@@ -922,13 +934,16 @@ class ProgramWorkflowDialog(QWidget):
             "discipline": self.discipline_box,
         }
         for key, widget in boxes.items():
-            # Commendation and discipline cards are mandatory visible parts
-            # of the requested workflow layout.
-            enabled = True if key in {"commendations", "discipline"} else self.step_preferences.get(key, True)
+            enabled = bool(self.step_preferences.get(key, True))
             if key == "review":
                 program = self.store.get_program(self.program_id)
                 enabled = enabled and bool(program) and program["program_type"] != "بازدید"
             widget.setVisible(enabled)
+        # Hide the combined row too when both personnel-action sections are unchecked.
+        self.actions_row.setVisible(
+            bool(self.step_preferences.get("commendations", True))
+            or bool(self.step_preferences.get("discipline", True))
+        )
 
     def _build_personnel_action_box(
         self, title: str, action_type: str, article_number: int
