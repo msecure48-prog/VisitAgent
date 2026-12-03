@@ -182,6 +182,8 @@ class MainWindow(QMainWindow):
         scroll_area = QScrollArea()
         scroll_area.setWidgetResizable(True)
         scroll_area.setFrameShape(QScrollArea.Shape.NoFrame)
+        # Keep the application content RTL while placing the vertical scrollbar on the right.
+        scroll_area.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         central.setMinimumSize(0, 0)
         scroll_area.setWidget(central)
         self.setCentralWidget(scroll_area)
