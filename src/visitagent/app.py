@@ -852,7 +852,6 @@ class ProgramWorkflowDialog(QWidget):
         table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         table.horizontalHeader().setStretchLastSection(True)
         setattr(self, f"{action_type}_table", table)
-        layout.addWidget(table)
         entry_row = QHBoxLayout()
         code_input = QLineEdit()
         code_input.setPlaceholderText("شماره پرسنلی (۹ رقم)")
@@ -869,6 +868,7 @@ class ProgramWorkflowDialog(QWidget):
         entry_row.addWidget(add_button)
         entry_row.addStretch(1)
         layout.addLayout(entry_row)
+        layout.addWidget(table)
         buttons = QHBoxLayout()
         edit_button = QPushButton("ویرایش مورد انتخاب‌شده")
         edit_button.clicked.connect(
