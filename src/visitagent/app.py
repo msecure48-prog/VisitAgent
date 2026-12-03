@@ -724,6 +724,13 @@ class ProgramWorkflowDialog(QWidget):
         preview_review_file = QPushButton("پیش‌نمایش فایل Word بازبینه")
         preview_review_file.clicked.connect(self.preview_review_docx)
         review_layout.addWidget(preview_review_file, alignment=Qt.AlignmentFlag.AlignLeft)
+        self.review_document_view = QTextEdit()
+        self.review_document_view.setReadOnly(True)
+        self.review_document_view.setMinimumHeight(260)
+        self.review_document_view.setPlaceholderText(
+            "پس از ورود به مرحله سوم، محتوای فایل Word بارگذاری‌شده در این قسمت نمایش داده می‌شود."
+        )
+        review_layout.addWidget(self.review_document_view)
         add_target = QPushButton("ثبت بازبینه")
         add_target.clicked.connect(self.add_review_target)
         review_layout.addWidget(add_target, alignment=Qt.AlignmentFlag.AlignLeft)
@@ -914,6 +921,7 @@ class ProgramWorkflowDialog(QWidget):
         """Navigate to stage three, which contains the selected review section."""
         self.refresh()
         if self.review_stage_page is not None:
+            self.load_review_document_inline()
             if getattr(self, "main_tabs", None) is not None:
                 self.main_tabs.setCurrentWidget(self.review_stage_page)
             else:
@@ -1134,6 +1142,24 @@ class ProgramWorkflowDialog(QWidget):
             QMessageBox.warning(self, "ذخیره ناموفق", str(exc))
             return
         self.refresh()
+
+    def load_review_document_inline(self) -> None:
+        """Load the Word review file selected on the initial program form into stage three."""
+        saved_files = self.store.list_source_files(self.program_id, "review")
+        file_path = saved_files[-1]["stored_path"] if saved_files else ""
+        if not file_path:
+            self.review_document_view.setPlainText(
+                "برای این برنامه فایل Word بازبینه در مرحله ثبت برنامه بارگذاری نشده است."
+            )
+            return
+        try:
+            extracted_text = extract_review_document_text(file_path)
+        except (OSError, ValueError) as exc:
+            self.review_document_view.setPlainText(
+                f"خواندن فایل بازبینه ناموفق بود: {exc}"
+            )
+            return
+        self.review_document_view.setPlainText(extracted_text or "محتوای متنی قابل نمایش در فایل پیدا نشد.")
 
     def preview_review_docx(self) -> None:
         saved_files = self.store.list_source_files(self.program_id, "review")
