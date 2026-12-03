@@ -839,7 +839,9 @@ class ProgramWorkflowDialog(QWidget):
             "discipline": self.discipline_box,
         }
         for key, widget in boxes.items():
-            enabled = self.step_preferences.get(key, True)
+            # Commendation and discipline cards are mandatory visible parts
+            # of the requested workflow layout.
+            enabled = True if key in {"commendations", "discipline"} else self.step_preferences.get(key, True)
             if key == "review":
                 program = self.store.get_program(self.program_id)
                 enabled = enabled and bool(program) and program["program_type"] != "بازدید"
