@@ -944,9 +944,23 @@ class ProgramWorkflowDialog(QWidget):
                 )
                 insert_at = review_index + 1 if review_index >= 0 else stage_two_index + 1
             main_tabs.insertTab(insert_at, page, title)
+            if page not in getattr(self, "main_stage_pages", []):
+                if not hasattr(self, "main_stage_pages"):
+                    self.main_stage_pages = []
+                self.main_stage_pages.append(page)
             self._install_tab_close_button(main_tabs.indexOf(page))
 
-        main_tabs.setCurrentWidget(page)
+        # Explicitly activate the page by index. This also forces the stacked
+        # widget to display the newly inserted page instead of only highlighting
+        # its tab header.
+        target_index = main_tabs.indexOf(page)
+        if target_index >= 0:
+            main_tabs.setCurrentIndex(target_index)
+            page.show()
+            page.raise_()
+            main_tabs.widget(target_index).updateGeometry()
+            main_tabs.update()
+
 
     def open_review_final_window(self) -> None:
         """Navigate to stage three, restoring its tab if it was closed."""
