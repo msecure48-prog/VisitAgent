@@ -896,21 +896,44 @@ class ProgramWorkflowDialog(QWidget):
         else:
             self.open_status_window()
 
+    def _show_workflow_stage(self, page: QWidget, title: str) -> None:
+        """Reinsert a workflow page if its tab was closed, then activate it."""
+        main_tabs = getattr(self, "main_tabs", None)
+        if main_tabs is None:
+            self.workflow_tabs.setCurrentWidget(page)
+            return
+
+        if main_tabs.indexOf(page) < 0:
+            stage_two_index = main_tabs.indexOf(self.stage_two_page)
+            if stage_two_index < 0:
+                # The entry stage itself was closed; reopen the saved program
+                # through the saved-programs page to rebuild the whole workflow.
+                QMessageBox.information(
+                    self, "مرحله بسته شده است",
+                    "تب مرحله دوم نیز بسته شده است. پرونده را از بخش «برنامه‌های ذخیره‌شده» دوباره باز کنید.",
+                )
+                return
+            if page is self.review_stage_page:
+                insert_at = stage_two_index + 1
+            else:
+                review_index = (
+                    main_tabs.indexOf(self.review_stage_page)
+                    if self.review_stage_page is not None else -1
+                )
+                insert_at = review_index + 1 if review_index >= 0 else stage_two_index + 1
+            main_tabs.insertTab(insert_at, page, title)
+
+        main_tabs.setCurrentWidget(page)
+
     def open_review_final_window(self) -> None:
-        """Navigate to stage three, which contains the selected review section."""
+        """Navigate to stage three, restoring its tab if it was closed."""
         self.refresh()
-        if getattr(self, "main_tabs", None) is not None:
-            self.main_tabs.setCurrentWidget(self.review_stage_page)
-        else:
-            self.workflow_tabs.setCurrentWidget(self.review_stage_page)
+        self._show_workflow_stage(self.review_stage_page, "مرحله سوم | بازبینه")
 
     def open_status_window(self) -> None:
-        """Navigate to the final status and execution tab."""
+        """Navigate to the final stage, restoring its tab if it was closed."""
         self.refresh()
-        if getattr(self, "main_tabs", None) is not None:
-            self.main_tabs.setCurrentWidget(self.status_page)
-        else:
-            self.workflow_tabs.setCurrentWidget(self.status_page)
+        self._show_workflow_stage(self.status_page, "مرحله نهایی | بررسی و اجرا")
 
     def run_agent(self) -> None:
         answer = QMessageBox.question(
