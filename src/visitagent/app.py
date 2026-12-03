@@ -985,14 +985,33 @@ class ProgramWorkflowDialog(QWidget):
 
 
     def open_review_final_window(self) -> None:
-        """Navigate to stage three, restoring its tab if it was closed."""
-        self.refresh()
+        """Navigate first; a local refresh error must never block tab switching."""
+        if self.review_stage_page is None:
+            self.open_status_window()
+            return
         self._show_workflow_stage(self.review_stage_page, "مرحله دوم")
+        try:
+            self.refresh()
+        except Exception as exc:
+            QMessageBox.warning(
+                self.review_stage_page,
+                "به‌روزرسانی اطلاعات",
+                "تب مرحله دوم باز شد، اما تازه‌سازی بعضی اطلاعات با خطا روبه‌رو شد. "
+                f"جزئیات: {type(exc).__name__}: {exc}",
+            )
 
     def open_status_window(self) -> None:
-        """Navigate to the final stage, restoring its tab if it was closed."""
-        self.refresh()
+        """Navigate first; a local refresh error must never block tab switching."""
         self._show_workflow_stage(self.status_page, "مرحله سوم-اجرا")
+        try:
+            self.refresh()
+        except Exception as exc:
+            QMessageBox.warning(
+                self.status_page,
+                "به‌روزرسانی اطلاعات",
+                "تب مرحله سوم-اجرا باز شد، اما تازه‌سازی بعضی اطلاعات با خطا روبه‌رو شد. "
+                f"جزئیات: {type(exc).__name__}: {exc}",
+            )
 
     def _reset_submission_progress_table(self) -> None:
         rows = [name for name, _key in self.submission_step_names] + ["تکمیل شد"]
