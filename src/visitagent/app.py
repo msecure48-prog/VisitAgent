@@ -112,6 +112,17 @@ class ReviewRowDelegate(QStyledItemDelegate):
         painter.restore()
 
 
+class RightAlignedItemDelegate(QStyledItemDelegate):
+    """Enforce right alignment for summary-table detail cells during painting."""
+
+    def initStyleOption(self, option: QStyleOptionViewItem, index) -> None:
+        super().initStyleOption(option, index)
+        option.displayAlignment = (
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        )
+        option.direction = Qt.LayoutDirection.RightToLeft
+
+
 class WorkflowTabBar(QTabBar):
     """Paint workflow-stage tabs uniformly with a warm yellow background."""
 
@@ -905,6 +916,9 @@ class ProgramWorkflowDialog(QWidget):
             ("گزارش", "report"),
         ]
         self.submission_overview_table = QTableWidget(len(self.submission_step_names), 3)
+        self.submission_overview_table.setItemDelegateForColumn(
+            2, RightAlignedItemDelegate(self.submission_overview_table)
+        )
         self.submission_overview_table.setHorizontalHeaderLabels(
             ["ردیف", "بخش‌های قابل ارسال", "توضیحات و اطلاعات ثبت‌شده"]
         )
