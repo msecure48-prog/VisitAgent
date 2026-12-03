@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QCalendar, QDate, QLocale, QRegularExpression, Qt
-from PySide6.QtGui import QAction, QTextCharFormat, QColor, QRegularExpressionValidator
+from PySide6.QtGui import QAction, QTextCharFormat, QColor, QBrush, QRegularExpressionValidator
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -935,6 +935,10 @@ class ProgramWorkflowDialog(QWidget):
             ["غیرفعال", "ردیف", "متن بند", "نمره", "کیفیت", "رده خودی", "رده مافوق", "توضیحات"]
         )
         self.review_items_table.horizontalHeader().setStretchLastSection(True)
+        # Prevent the platform's selected-item palette from overriding the
+        # explicit red/white colors of disabled rows.
+        self.review_items_table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
+        self.review_items_table.setAlternatingRowColors(False)
         self.review_items_table.setEditTriggers(
             QTableWidget.EditTrigger.DoubleClicked | QTableWidget.EditTrigger.EditKeyPressed
         )
@@ -1506,18 +1510,26 @@ class ProgramWorkflowDialog(QWidget):
         self.review_items_table.blockSignals(False)
 
     def _apply_review_row_state(self, row_index: int, enabled: bool) -> None:
-        """Apply a strong red disabled state to every cell in a checked review row."""
+        """Paint disabled review rows deep red with readable white text."""
         if row_index < 0 or row_index >= self.review_items_table.rowCount():
             return
-        # A checked checkbox means this item is disabled: use a saturated red
-        # background and white text so the entire row is unmistakable.
-        row_color = QColor("#D50000") if not enabled else QColor("#FFFFFF")
-        text_color = QColor("#FFFFFF") if not enabled else QColor("#26364F")
+
+        # A checked checkbox means the row is disabled. Store explicit brushes
+        # in the model roles; these take precedence over the table's normal
+        # alternating/background palette.
+        background = QBrush(QColor("#C00000")) if not enabled else QBrush(QColor("#FFFFFF"))
+        foreground = QBrush(QColor("#FFFFFF")) if not enabled else QBrush(QColor("#26364F"))
+
         for column in range(self.review_items_table.columnCount()):
             cell = self.review_items_table.item(row_index, column)
-            if cell is not None:
-                cell.setBackground(row_color)
-                cell.setForeground(text_color)
+            if cell is None:
+                continue
+            cell.setData(Qt.ItemDataRole.BackgroundRole, background)
+            cell.setData(Qt.ItemDataRole.ForegroundRole, foreground)
+
+        # NoSelection is set on this table so the native selection palette
+        # cannot repaint white text on a white/blue selected-cell background.
+        self.review_items_table.clearSelection()
         self.review_items_table.setRowHeight(row_index, 36)
         self.review_items_table.viewport().update()
 
