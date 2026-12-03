@@ -193,7 +193,7 @@ class MainWindow(QMainWindow):
             "به سامانه تکمیل می‌شود؛ فعلاً نوع بازدید/بازرسی را می‌توانید دستی بنویسید."
         )
         hint.setWordWrap(True)
-        save_button = QPushButton("ذخیره برنامه")
+        save_button = QPushButton("ذخیره و اجرای برنامه")
         save_button.clicked.connect(self.save_program)
 
         form_column = QWidget()
@@ -291,7 +291,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "اطلاعات ناقص", "این موارد را تکمیل کنید:\\n" + "\\n".join(missing))
             return
 
-        date_pattern = re.compile(r"^\\d{4}/\\d{2}/\\d{2}$")
+        date_pattern = re.compile(r"^\d{4}/\d{2}/\d{2}$")
         if not date_pattern.fullmatch(start_date) or not date_pattern.fullmatch(end_date):
             QMessageBox.warning(
                 self, "قالب تاریخ نامعتبر",
