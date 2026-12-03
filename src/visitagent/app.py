@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QCheckBox,
     QCalendarWidget,
+    QBoxLayout,
     QFormLayout,
     QGridLayout,
     QHBoxLayout,
