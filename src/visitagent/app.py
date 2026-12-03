@@ -678,8 +678,8 @@ class MainWindow(QMainWindow):
         if self.tabs.indexOf(self.entry_page) >= 0:
             self.tabs.setCurrentWidget(self.entry_page)
 
-    def _start_program_workflow(self, program_id: int) -> None:
-        """Show the saved program workflow as the next page inside the main window."""
+    def _start_program_workflow(self, program_id: int, open_all_stages: bool = False) -> None:
+        """Open a workflow; existing records may show all stages immediately."""
         program = next(
             (item for item in self.store.list_programs() if item["id"] == program_id),
             None,
@@ -715,8 +715,19 @@ class MainWindow(QMainWindow):
             self.workflow_stage_pages.append(first_page)
             controller.main_stage_pages.append(first_page)
 
-            # Stage two and stage three remain inside the controller until
-            # the preceding stage's Continue button is pressed.
+            if open_all_stages:
+                # Reopening an existing record from the saved-programs list
+                # should expose all workflow tabs at once.
+                if controller.review_stage_page is not None:
+                    controller._show_workflow_stage(
+                        controller.review_stage_page, "مرحله دوم"
+                    )
+                controller._show_workflow_stage(
+                    controller.status_page, "مرحله سوم-اجرا"
+                )
+
+            # New predictions keep the original sequential flow: only stage one
+            # is visible until the user presses the Continue buttons.
             self.tabs.setCurrentWidget(first_page)
             QApplication.processEvents()
         except Exception as exc:
@@ -850,7 +861,7 @@ class MainWindow(QMainWindow):
         if program is None:
             QMessageBox.warning(self, "پرونده پیدا نشد", "اطلاعات برنامه در پایگاه داده موجود نیست.")
             return
-        self._start_program_workflow(program["id"])
+        self._start_program_workflow(program["id"], open_all_stages=True)
 
     def create_demo_record(self) -> None:
         """Create a synthetic record so every section can be explored offline."""
