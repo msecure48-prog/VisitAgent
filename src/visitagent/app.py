@@ -520,7 +520,7 @@ class MainWindow(QMainWindow):
             return
         path = Path(selected)
         if category in {"review", "agreement"} and path.suffix.lower() != ".docx":
-            QMessageBox.warning(self, "نوع فایل نامعتبر", "برای بازبینی و توافقات فقط فایل Word با پسوند .docx پذیرفته می‌شود.")
+            QMessageBox.warning(self, "نوع فایل نامعتبر", "برای بازبینه و توافقات فقط فایل Word با پسوند .docx پذیرفته می‌شود.")
             return
         if category == "report" and path.suffix.lower() not in REPORT_FILE_EXTENSIONS:
             QMessageBox.warning(self, "نوع فایل نامعتبر", "این نوع فایل برای گزارش نهایی پشتیبانی نمی‌شود.")
@@ -694,7 +694,7 @@ class ProgramWorkflowDialog(QWidget):
 
         organization_box.setLayout(organization_row)
 
-        self.review_box = QGroupBox("۳. بازبینی (فقط برای برنامه بازرسی)")
+        self.review_box = QGroupBox("۳. بازبینه (فقط برای برنامه بازرسی)")
         review_layout = QVBoxLayout()
         target_form = QFormLayout()
         self.review_target_code = QLineEdit()
@@ -835,7 +835,6 @@ class ProgramWorkflowDialog(QWidget):
         layout.addWidget(organization_box)
         layout.addWidget(self.personnel_box)
         layout.addWidget(actions_row)
-        layout.addWidget(self.review_box)
         layout.addWidget(self.agreements_box)
         self.workflow_layout = layout
         layout.addStretch(1)
@@ -867,33 +866,39 @@ class ProgramWorkflowDialog(QWidget):
         decorate_window(self)
 
     def open_review_final_window(self) -> None:
-        """Show the review section in a dedicated final-review window."""
+        """Open the dedicated final-review page."""
         self.refresh()
-        dialog = QDialog(self)
-        dialog.setWindowTitle("بازبینی نهایی اطلاعات")
-        dialog.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
-        dialog.resize(1050, 760)
-        dialog_layout = QVBoxLayout(dialog)
+        dialog = getattr(self, "review_final_dialog", None)
+        if dialog is None:
+            dialog = QDialog(self)
+            self.review_final_dialog = dialog
+            dialog.setWindowTitle("نمایش بازبینه")
+            dialog.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+            dialog.resize(1050, 760)
+            dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, False)
+            dialog_layout = QVBoxLayout(dialog)
 
-        if self.review_box.isVisible():
-            self.workflow_layout.removeWidget(self.review_box)
-            dialog_layout.addWidget(self.review_box)
-        else:
-            note = QLabel("برای این برنامه از نوع «بازدید» است؛ ثبت بازبینه در این مرحله نیاز نیست.")
-            note.setWordWrap(True)
-            dialog_layout.addWidget(note)
+            program = self.store.get_program(self.program_id)
+            review_enabled = (
+                self.step_preferences.get("review", True)
+                and bool(program)
+                and program["program_type"] != "بازدید"
+            )
+            if review_enabled:
+                dialog_layout.addWidget(self.review_box)
+            else:
+                note = QLabel("برای این برنامه ثبت بازبینه لازم نیست.")
+                note.setWordWrap(True)
+                dialog_layout.addWidget(note)
 
-        continue_button = QPushButton("ثبت نهایی و اجرا")
-        continue_button.setObjectName("primaryActionButton")
-        continue_button.setMinimumHeight(44)
-        continue_button.clicked.connect(lambda: (dialog.accept(), self.open_status_window()))
-        dialog_layout.addWidget(continue_button, alignment=Qt.AlignmentFlag.AlignHCenter)
+            continue_button = QPushButton("ثبت نهایی و اجرا")
+            continue_button.setObjectName("primaryActionButton")
+            continue_button.setMinimumHeight(44)
+            continue_button.clicked.connect(dialog.accept)
+            dialog_layout.addWidget(continue_button, alignment=Qt.AlignmentFlag.AlignHCenter)
 
-        dialog.exec()
-        if self.review_box.parentWidget() is dialog:
-            dialog_layout.removeWidget(self.review_box)
-            self.workflow_layout.insertWidget(3, self.review_box)
-            self.review_box.setParent(self.workflow_layout.parentWidget())
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.open_status_window()
 
     def open_status_window(self) -> None:
         self.refresh()
@@ -1125,7 +1130,7 @@ class ProgramWorkflowDialog(QWidget):
         layout = QVBoxLayout(dialog)
         notice = QLabel(
             "این پیش‌نمایش برای بررسی متن فایل است؛ تا زمان تأیید قالب واقعی، "
-            "اطلاعات به‌صورت خودکار در فیلدهای بازبینی ثبت نمی‌شوند."
+            "اطلاعات به‌صورت خودکار در فیلدهای بازبینه ثبت نمی‌شوند."
         )
         notice.setWordWrap(True)
         text_view = QTextEdit()
