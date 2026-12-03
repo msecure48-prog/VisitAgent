@@ -150,6 +150,11 @@ class LocalStore:
                 connection.execute(
                     "ALTER TABLE review_items ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1"
                 )
+            target_columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(review_targets)")
+            }
+            if "source_path" not in target_columns:
+                connection.execute("ALTER TABLE review_targets ADD COLUMN source_path TEXT NOT NULL DEFAULT ''")
             # Existing local program records receive the agreed default selection.
             connection.execute(
                 """INSERT OR IGNORE INTO program_step_preferences
@@ -567,13 +572,10 @@ class LocalStore:
             raise ValueError("target_code cannot be empty")
         with self.connect() as connection:
             program = connection.execute(
-                "SELECT end_date FROM programs WHERE id = ?",
-                (program_id,),
+                "SELECT end_date FROM programs WHERE id = ?", (program_id,)
             ).fetchone()
             if program is None:
                 raise ValueError("Program was not found.")
-            # Review date is defined by the program end date; always persist
-            # that canonical value instead of trusting a separately formatted UI value.
             date_value = str(program["end_date"]).strip()
             if not date_value:
                 raise ValueError("Program end date is not set.")
@@ -587,10 +589,35 @@ class LocalStore:
     def list_review_targets(self, program_id: int) -> list[sqlite3.Row]:
         with self.connect() as connection:
             return connection.execute(
-                """SELECT id, target_code, review_date FROM review_targets
-                   WHERE program_id = ? ORDER BY id""",
+                """SELECT target.id, target.target_code, target.review_date,
+                          target.source_path, COUNT(item.id) AS item_count
+                   FROM review_targets AS target
+                   LEFT JOIN review_items AS item ON item.target_id = target.id
+                   WHERE target.program_id = ?
+                   GROUP BY target.id
+                   ORDER BY target.id""",
                 (program_id,),
             ).fetchall()
+
+    def get_review_target(self, target_id: int) -> sqlite3.Row | None:
+        with self.connect() as connection:
+            return connection.execute(
+                """SELECT id, program_id, target_code, review_date, source_path
+                   FROM review_targets WHERE id = ?""",
+                (target_id,),
+            ).fetchone()
+
+    def set_review_target_source(self, target_id: int, source_path: str) -> None:
+        path_value = source_path.strip()
+        if not path_value:
+            raise ValueError("Review source path cannot be empty.")
+        with self.connect() as connection:
+            cursor = connection.execute(
+                "UPDATE review_targets SET source_path = ? WHERE id = ?",
+                (path_value, target_id),
+            )
+            if cursor.rowcount == 0:
+                raise ValueError("Review target was not found.")
 
     def add_review_item(
         self, target_id: int, item_text: str, score: float,
