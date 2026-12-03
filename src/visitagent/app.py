@@ -731,6 +731,7 @@ class ProgramWorkflowDialog(QWidget):
         )
         self.review_items_table.horizontalHeader().setStretchLastSection(True)
         self.review_items_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.review_items_table.cellClicked.connect(self.show_review_cell_text)
         review_layout.addWidget(self.review_items_table)
         item_form = QFormLayout()
         self.review_item_text = QLineEdit()
@@ -1196,6 +1197,28 @@ class ProgramWorkflowDialog(QWidget):
                 if column == 1:
                     cell.setData(Qt.ItemDataRole.UserRole, int(row["id"]))
                 self.review_items_table.setItem(row_index, column, cell)
+
+    def show_review_cell_text(self, row: int, column: int) -> None:
+        if column not in (1, 6):
+            return
+        cell = self.review_items_table.item(row, column)
+        if cell is None or not cell.text().strip():
+            return
+
+        title = "متن بند بازبینه" if column == 1 else "توضیحات"
+        dialog = QDialog(self)
+        dialog.setWindowTitle(title)
+        dialog.resize(520, 240)
+        layout = QVBoxLayout(dialog)
+        text_view = QTextEdit()
+        text_view.setReadOnly(True)
+        text_view.setPlainText(cell.text())
+        close_button = QPushButton("بستن")
+        close_button.clicked.connect(dialog.accept)
+        layout.addWidget(text_view)
+        layout.addWidget(close_button, alignment=Qt.AlignmentFlag.AlignLeft)
+        dialog.setLayout(layout)
+        dialog.exec()
 
     def selected_review_item_id(self) -> int | None:
         row = self.review_items_table.currentRow()
