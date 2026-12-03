@@ -180,13 +180,13 @@ class MainWindow(QMainWindow):
 
     def __init__(self) -> None:
         super().__init__()
-        self.setWindowTitle("VisitAgent | عامل ثبت بازدید و بازرسی")
+        self.setWindowTitle("دستیار هوشمند بصیر")
         # Keep the window natively resizable and usable on smaller displays.
         self.setWindowFlags(self.windowFlags() | Qt.WindowType.Window)
         self.setMinimumSize(640, 420)
         self.store = LocalStore(data_directory() / "visitagent.sqlite3")
 
-        heading = QLabel("عامل ثبت برنامه‌های بازدید و بازرسی")
+        heading = QLabel("دستیار هوشمند بصیر")
         heading.setObjectName("appTitle")
         self.tabs = QTabWidget()
         self.tabs.setTabBar(WorkflowTabBar())
