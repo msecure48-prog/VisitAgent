@@ -431,7 +431,10 @@ class MainWindow(QMainWindow):
                 step_preferences={key: check.isChecked() for key, check in self.step_selection_checks.items()},
             )
         except Exception as exc:
-            QMessageBox.critical(self, "خطا در ذخیره", f"ذخیره برنامه انجام نشد.\\n{exc}")
+            QMessageBox.critical(
+                self, "خطا در ذخیره",
+                f"ذخیره برنامه انجام نشد.\\n{type(exc).__name__}: {exc}",
+            )
             return
 
         failures = self._store_initial_source_files(program_id)
@@ -465,10 +468,27 @@ class MainWindow(QMainWindow):
                 self.tabs.removeTab(old_index)
             self.workflow_page.deleteLater()
 
-        self.workflow_page = ProgramWorkflowDialog(self.store, program_id, self)
-        decorate_window(self.workflow_page)
-        self.tabs.insertTab(1, self.workflow_page, f"مراحل برنامه {program['program_code']}")
-        self.tabs.setCurrentWidget(self.workflow_page)
+        try:
+            new_workflow_page = ProgramWorkflowDialog(self.store, program_id, self)
+            decorate_window(new_workflow_page)
+            old_page = getattr(self, "workflow_page", None)
+            if old_page is not None:
+                old_index = self.tabs.indexOf(old_page)
+                if old_index >= 0:
+                    self.tabs.removeTab(old_index)
+                old_page.deleteLater()
+            self.workflow_page = new_workflow_page
+            self.tabs.insertTab(1, self.workflow_page, f"مراحل برنامه {program['program_code']}")
+            self.tabs.setCurrentWidget(self.workflow_page)
+        except Exception as exc:
+            QMessageBox.critical(
+                self, "پرونده ذخیره شد؛ بازکردن مرحله بعد ناموفق بود",
+                "اطلاعات برنامه ذخیره شده است، اما صفحه مراحل باز نشد. "
+                "از بخش «برنامه‌های ذخیره‌شده» می‌توانید پرونده را دوباره باز کنید.\n\n"
+                f"جزئیات خطا: {type(exc).__name__}: {exc}",
+            )
+            self.refresh_programs()
+            return
 
         self.refresh_programs()
         for field in (
