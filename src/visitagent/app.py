@@ -510,8 +510,10 @@ class MainWindow(QMainWindow):
         actions.addWidget(refresh_button)
         actions.addStretch(1)
         layout = QVBoxLayout()
-        layout.addWidget(self.program_table)
+        layout.setSpacing(10)
+        # Keep list actions visible in a fixed toolbar above the expanding table.
         layout.addLayout(actions)
+        layout.addWidget(self.program_table, 1)
         page.setLayout(layout)
         return page
 
