@@ -214,8 +214,11 @@ class MainWindow(QMainWindow):
     def _build_entry_tab(self) -> QWidget:
         page = QWidget()
         form = QFormLayout()
-        form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
+        form.setLabelAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         form.setFormAlignment(Qt.AlignmentFlag.AlignTop)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
+        form.setHorizontalSpacing(12)
+        form.setVerticalSpacing(8)
 
         self.code_input = QLineEdit()
         self.code_input.setPlaceholderText("کد برنامه را وارد کنید")
@@ -299,13 +302,13 @@ class MainWindow(QMainWindow):
             self.start_date_input, self.end_date_input,
             self.program_type_input,
         ):
-            field.setMaximumWidth(430)
+            field.setMinimumWidth(0)
         form_column_layout.addLayout(form)
         form_column_layout.addWidget(hint)
         form_column_layout.addWidget(save_button, alignment=Qt.AlignmentFlag.AlignRight)
         form_column_layout.addStretch(1)
         form_column.setLayout(form_column_layout)
-        form_column.setMaximumWidth(660)
+        form_column.setMinimumWidth(0)
 
         layout = QHBoxLayout()
         layout.setContentsMargins(4, 4, 4, 4)
