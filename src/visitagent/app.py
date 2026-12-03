@@ -527,7 +527,7 @@ class MainWindow(QMainWindow):
             if inner_index >= 0:
                 controller.workflow_tabs.removeTab(inner_index)
             stage_page.setParent(None)
-            self.tabs.insertTab(1, stage_page, "مرحله دوم | اطلاعات برنامه")
+            self.tabs.insertTab(1, stage_page, "مرحله اول")
             self._install_tab_close_button(self.tabs.indexOf(stage_page))
             self.workflow_stage_pages.append(stage_page)
             controller.main_tabs = self.tabs
@@ -875,18 +875,18 @@ class ProgramWorkflowDialog(QWidget):
         stage_two_layout.addWidget(to_review_button, alignment=Qt.AlignmentFlag.AlignHCenter)
 
         self.stage_two_page = stage_two_page
-        self.workflow_tabs.addTab(stage_two_page, "مرحله دوم | اطلاعات برنامه")
+        self.workflow_tabs.addTab(stage_two_page, "مرحله اول")
         if self.review_stage_enabled:
             stage_three_page = QWidget()
             stage_three_layout = QVBoxLayout(stage_three_page)
             stage_three_layout.addWidget(self.review_box)
             stage_three_layout.addStretch(1)
             self.review_stage_page = stage_three_page
-            self.workflow_tabs.addTab(stage_three_page, "مرحله سوم | بازبینه")
+            self.workflow_tabs.addTab(stage_three_page, "مرحله دوم")
         else:
             self.review_stage_page = None
 
-        self.workflow_tabs.addTab(self.status_page, "مرحله نهایی | بررسی و اجرا")
+        self.workflow_tabs.addTab(self.status_page, "مرحله سوم-اجرا")
 
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         page_layout = QVBoxLayout(self)
@@ -965,12 +965,12 @@ class ProgramWorkflowDialog(QWidget):
     def open_review_final_window(self) -> None:
         """Navigate to stage three, restoring its tab if it was closed."""
         self.refresh()
-        self._show_workflow_stage(self.review_stage_page, "مرحله سوم | بازبینه")
+        self._show_workflow_stage(self.review_stage_page, "مرحله دوم")
 
     def open_status_window(self) -> None:
         """Navigate to the final stage, restoring its tab if it was closed."""
         self.refresh()
-        self._show_workflow_stage(self.status_page, "مرحله نهایی | بررسی و اجرا")
+        self._show_workflow_stage(self.status_page, "مرحله سوم-اجرا")
 
     def run_agent(self) -> None:
         answer = QMessageBox.question(
