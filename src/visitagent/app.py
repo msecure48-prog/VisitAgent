@@ -597,10 +597,10 @@ class ProgramWorkflowDialog(QWidget):
         self.program_id = program_id
         self.step_preferences = self.store.get_step_preferences(self.program_id)
         self.status_dialog = QDialog(self)
-        self.status_dialog.setWindowTitle("وضعیت کلی مراحل پرونده")
+        self.status_dialog.setWindowTitle("مرحله نهایی — بررسی و اجرای ایجنت")
         self.status_dialog.resize(850, 520)
         status_layout = QVBoxLayout(self.status_dialog)
-        status_layout.addWidget(QLabel("وضعیت هفت مرحله برای بررسی نهایی پیش از اجرای ایجنت"))
+        status_layout.addWidget(QLabel("وضعیت هفت مرحله را بررسی کنید. پس از آماده‌شدن اتصال سامانه اداره، اجرای عملیات از همین صفحه انجام می‌شود."))
         self.step_table = QTableWidget(0, 3)
         self.step_table.setHorizontalHeaderLabels(["مرحله", "وضعیت", "شرح / نتیجه"])
         self.step_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -622,7 +622,11 @@ class ProgramWorkflowDialog(QWidget):
         save_step = QPushButton("ذخیره وضعیت مرحله انتخاب‌شده")
         save_step.clicked.connect(self.save_step)
         status_layout.addWidget(save_step, alignment=Qt.AlignmentFlag.AlignLeft)
-        close_status = QPushButton("بستن")
+        run_agent = QPushButton("اجرای ایجنت")
+        run_agent.setObjectName("primaryActionButton")
+        run_agent.clicked.connect(self.run_agent)
+        status_layout.addWidget(run_agent, alignment=Qt.AlignmentFlag.AlignLeft)
+        close_status = QPushButton("بازگشت به تکمیل اطلاعات")
         close_status.clicked.connect(self.status_dialog.hide)
         status_layout.addWidget(close_status, alignment=Qt.AlignmentFlag.AlignLeft)
         organization_box = QGroupBox("۱. سازماندهی")
@@ -765,7 +769,7 @@ class ProgramWorkflowDialog(QWidget):
             if self.parent() is not None and hasattr(self.parent(), "tabs") else None
         )
         layout.addWidget(back_button, alignment=Qt.AlignmentFlag.AlignLeft)
-        status_button = QPushButton("مشاهده وضعیت کلی ۷ مرحله")
+        status_button = QPushButton("مرحله بعد: بررسی نهایی و اجرا")
         status_button.setObjectName("secondaryActionButton")
         status_button.clicked.connect(self.open_status_window)
         layout.addWidget(status_button, alignment=Qt.AlignmentFlag.AlignLeft)
@@ -799,9 +803,16 @@ class ProgramWorkflowDialog(QWidget):
 
     def open_status_window(self) -> None:
         self.refresh()
-        self.status_dialog.show()
-        self.status_dialog.raise_()
-        self.status_dialog.activateWindow()
+        self.status_dialog.exec()
+
+    def run_agent(self) -> None:
+        QMessageBox.information(
+            self.status_dialog,
+            "اتصال سامانه هنوز آماده نیست",
+            "اطلاعات پرونده و وضعیت مراحل به‌صورت محلی ذخیره شده‌اند؛ "
+            "اما اتصال به سامانه اداره، ثبت اطلاعات و بارگذاری گزارش هنوز پیاده‌سازی و آزمایش نشده است. "
+            "بنابراین در این نسخه هیچ عملیاتی در سامانه اداره انجام نمی‌شود.",
+        )
 
     def _apply_step_preferences(self) -> None:
         """Hide disabled section editors and keep them out of the workflow."""
