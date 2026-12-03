@@ -464,24 +464,34 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "پرونده پیدا نشد", "برنامه ذخیره شد، اما پرونده آن پیدا نشد.")
             return
 
-        if getattr(self, "workflow_page", None) is not None:
-            old_index = self.tabs.indexOf(self.workflow_page)
-            if old_index >= 0:
-                self.tabs.removeTab(old_index)
-            self.workflow_page.deleteLater()
-
         try:
-            new_workflow_page = ProgramWorkflowDialog(self.store, program_id, self)
-            decorate_window(new_workflow_page)
-            old_page = getattr(self, "workflow_page", None)
-            if old_page is not None:
-                old_index = self.tabs.indexOf(old_page)
+            # Remove the previous program's stage tabs, while keeping the
+            # entry, saved-programs, and reports tabs in their fixed order.
+            for old_stage in getattr(self, "workflow_stage_pages", []):
+                old_index = self.tabs.indexOf(old_stage)
                 if old_index >= 0:
                     self.tabs.removeTab(old_index)
-                old_page.deleteLater()
-            self.workflow_page = new_workflow_page
-            self.tabs.insertTab(1, self.workflow_page, f"مراحل برنامه {program['program_code']}")
-            self.tabs.setCurrentWidget(self.workflow_page)
+                old_stage.setParent(None)
+                old_stage.deleteLater()
+            old_controller = getattr(self, "workflow_page", None)
+            if old_controller is not None:
+                old_controller.deleteLater()
+
+            controller = ProgramWorkflowDialog(self.store, program_id, self)
+            decorate_window(controller)
+            self.workflow_page = controller
+            self.workflow_stage_pages = []
+            stage_specs = [(controller.stage_two_page, "مرحله دوم | اطلاعات برنامه")]
+            if controller.review_stage_page is not None:
+                stage_specs.append((controller.review_stage_page, "مرحله سوم | بازبینه"))
+            stage_specs.append((controller.status_page, "مرحله نهایی | بررسی و اجرا"))
+            for offset, (stage_page, title) in enumerate(stage_specs, start=1):
+                controller.workflow_tabs.removeWidget(stage_page)
+                stage_page.setParent(None)
+                self.tabs.insertTab(offset, stage_page, title)
+                self.workflow_stage_pages.append(stage_page)
+            controller.main_tabs = self.tabs
+            self.tabs.setCurrentWidget(controller.stage_two_page)
         except Exception as exc:
             QMessageBox.critical(
                 self, "پرونده ذخیره شد؛ بازکردن مرحله بعد ناموفق بود",
@@ -853,6 +863,7 @@ class ProgramWorkflowDialog(QWidget):
         to_review_button.clicked.connect(self.continue_from_stage_two)
         stage_two_layout.addWidget(to_review_button, alignment=Qt.AlignmentFlag.AlignHCenter)
 
+        self.stage_two_page = stage_two_page
         self.workflow_tabs.addTab(stage_two_page, "مرحله دوم | اطلاعات برنامه")
         if self.review_stage_enabled:
             stage_three_page = QWidget()
@@ -899,12 +910,18 @@ class ProgramWorkflowDialog(QWidget):
         """Navigate to stage three, which contains the selected review section."""
         self.refresh()
         if self.review_stage_page is not None:
-            self.workflow_tabs.setCurrentWidget(self.review_stage_page)
+            if getattr(self, "main_tabs", None) is not None:
+                self.main_tabs.setCurrentWidget(self.review_stage_page)
+            else:
+                self.workflow_tabs.setCurrentWidget(self.review_stage_page)
 
     def open_status_window(self) -> None:
         """Navigate to the final status and execution tab."""
         self.refresh()
-        self.workflow_tabs.setCurrentWidget(self.status_page)
+        if getattr(self, "main_tabs", None) is not None:
+            self.main_tabs.setCurrentWidget(self.status_page)
+        else:
+            self.workflow_tabs.setCurrentWidget(self.status_page)
 
     def run_agent(self) -> None:
         answer = QMessageBox.question(
