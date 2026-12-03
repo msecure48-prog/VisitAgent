@@ -364,30 +364,24 @@ class MainWindow(QMainWindow):
             self.refresh_programs()
             return
         if current is getattr(self, "reports_page", None):
-            self.open_reports()
+            self.report_panel.search()
             return
         self.refresh_programs()
 
     def _build_reports_tab(self) -> QWidget:
         page = QWidget()
         layout = QVBoxLayout()
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(8)
         description = QLabel(
-            "جست‌وجوی ترکیبی پرونده‌ها بر اساس کد، یگان‌ها، بازه تاریخ، نوع برنامه و شماره پرسنلی؛ "
-            "امکان خروجی Excel از نتایج فیلترشده."
+            "فیلتر پرونده‌ها و مشاهده نتایج؛ امکان تهیه خروجی Excel، PDF و چاپ."
         )
         description.setWordWrap(True)
-        open_button = QPushButton("بازکردن پنجره فیلترها و خروجی Excel")
-        open_button.clicked.connect(self.open_reports)
         layout.addWidget(description)
-        layout.addWidget(open_button, alignment=Qt.AlignmentFlag.AlignRight)
-        layout.addStretch(1)
+        self.report_panel = ReportDialog(self.store, page)
+        layout.addWidget(self.report_panel, 1)
         page.setLayout(layout)
         return page
-
-    def open_reports(self) -> None:
-        dialog = ReportDialog(self.store, self)
-        decorate_window(dialog)
-        dialog.exec()
 
     def _build_entry_tab(self) -> QWidget:
         page = QWidget()
