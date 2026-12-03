@@ -457,6 +457,7 @@ class MainWindow(QMainWindow):
 
         # The step-selection panel must exist before it is added to the layout.
         self.step_selection_box = QGroupBox("بخش‌هایی که ایجنت باید ثبت کند")
+        self.step_selection_box.setAlignment(Qt.AlignmentFlag.AlignRight)
         step_selection_layout = QVBoxLayout()
         step_selection_layout.setContentsMargins(8, 10, 8, 8)
         step_selection_layout.setSpacing(5)
@@ -1301,6 +1302,7 @@ class ProgramWorkflowDialog(QWidget):
         new_program_button.clicked.connect(self.start_new_program)
         status_layout.addWidget(new_program_button)
         organization_box = QGroupBox("سازماندهی .۱")
+        organization_box.setAlignment(Qt.AlignmentFlag.AlignRight)
         self.organization_box = organization_box
         organization_row = QHBoxLayout()
         organization_row.setSpacing(14)
@@ -1345,6 +1347,7 @@ class ProgramWorkflowDialog(QWidget):
         organization_box.setLayout(organization_row)
 
         self.review_box = QGroupBox("بازبینه .۳")
+        self.review_box.setAlignment(Qt.AlignmentFlag.AlignRight)
         review_layout = QVBoxLayout()
         target_entry = QHBoxLayout()
         target_entry.setSpacing(8)
@@ -1434,6 +1437,7 @@ class ProgramWorkflowDialog(QWidget):
         self.review_box.setLayout(review_layout)
 
         self.agreements_box = QGroupBox("توافقات .۴")
+        self.agreements_box.setAlignment(Qt.AlignmentFlag.AlignRight)
         agreements_layout = QVBoxLayout()
         self.agreements_table = QTableWidget(0, 3)
         self.agreements_table.setHorizontalHeaderLabels(["متن توافق", "وضعیت پیگیری", "حذف"])
@@ -1457,6 +1461,7 @@ class ProgramWorkflowDialog(QWidget):
         )
 
         self.personnel_box = QGroupBox("گروه .۲")
+        self.personnel_box.setAlignment(Qt.AlignmentFlag.AlignRight)
         personnel_layout = QVBoxLayout()
         personnel_entry = QHBoxLayout()
         self.group_code_input = QLineEdit()
@@ -1810,6 +1815,7 @@ class ProgramWorkflowDialog(QWidget):
         self, title: str, action_type: str, article_number: int
     ) -> QGroupBox:
         box = QGroupBox(title)
+        box.setAlignment(Qt.AlignmentFlag.AlignRight)
         layout = QVBoxLayout()
         table = QTableWidget(0, 4)
         table.setHorizontalHeaderLabels(
