@@ -44,7 +44,7 @@ from visitagent.file_types import REPORT_FILE_EXTENSIONS
 from visitagent.demo_data import create_demo_program
 from visitagent.report_files import copy_report_file, sha256_file
 from visitagent.storage import LocalStore, WORKFLOW_STEPS
-from visitagent.document_reader import extract_agreement_descriptions, extract_review_document_text
+from visitagent.document_reader import extract_agreement_descriptions, extract_review_document_text, extract_review_items
 from visitagent.reports import ReportDialog
 from visitagent.theme import apply_application_theme, decorate_window
 
@@ -1211,16 +1211,60 @@ class ProgramWorkflowDialog(QWidget):
         self.refresh_review_items()
 
     def add_review_target(self) -> None:
+        saved_files = self.store.list_source_files(self.program_id, "review")
+        if not saved_files:
+            QMessageBox.warning(
+                self, "فایل بازبینه موجود نیست",
+                "ابتدا فایل Word بازبینه را در صفحه ثبت برنامه انتخاب و ذخیره کنید.",
+            )
+            return
+        source_path = saved_files[-1]["stored_path"]
         try:
-            self.store.add_review_target(
+            imported_items = extract_review_items(source_path)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "خواندن فایل بازبینه ناموفق", str(exc))
+            return
+
+        preview_lines = []
+        for index, item in enumerate(imported_items, start=1):
+            preview_lines.append(
+                f"{index}. {item['item_text']} | نمره: {item['score']:g} | "
+                f"کیفیت: {item['execution_quality']:g} | خودی: {item['own_rank']} | "
+                f"مافوق: {item['superior_rank']} | اقدامات: {item['notes']}"
+            )
+        answer = QMessageBox.question(
+            self, "تأیید اطلاعات بازبینه",
+            f"{len(imported_items)} ردیف از فایل Word استخراج شد.\n\n"
+            + "\n".join(preview_lines)
+            + "\n\nپس از تأیید، کد بازبینه و تاریخ پایان برنامه ثبت و ردیف‌ها به جدول افزوده می‌شوند.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            target_id = self.store.add_review_target(
                 self.program_id, self.review_target_code.text(),
                 self.review_date_input.text(),
             )
-        except ValueError as exc:
+            for order, item in enumerate(imported_items, start=1):
+                self.store.add_review_item(
+                    target_id, str(item["item_text"]), float(item["score"]),
+                    float(item["execution_quality"]), str(item["own_rank"]),
+                    str(item["superior_rank"]), str(item["notes"]), order,
+                )
+        except (OSError, ValueError) as exc:
             QMessageBox.warning(self, "ثبت بازبینه ناموفق", str(exc))
             return
         self.review_target_code.clear()
         self.refresh_review_targets()
+        self.review_target_combo.setCurrentIndex(
+            self.review_target_combo.findData(target_id)
+        )
+        QMessageBox.information(
+            self, "ثبت بازبینه انجام شد",
+            f"کد و تاریخ بازبینه ثبت شد و {len(imported_items)} ردیف از فایل Word به جدول انتقال یافت.",
+        )
 
     def refresh_review_items(self) -> None:
         target_id = self.review_target_combo.currentData()
