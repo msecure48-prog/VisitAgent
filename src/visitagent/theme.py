@@ -33,7 +33,7 @@ QTabBar::tab:selected {
 QPushButton#tabCloseButton {
  background:rgba(100,116,139,22); color:#64748B;
  border:1px solid rgba(148,163,184,55); border-radius:10px;
- padding:0; min-width:20px; max-width:20px; min-height:20px; max-height:20px;
+ padding:0; min-width:14px; max-width:14px; min-height:14px; max-height:14px;
  font-size:14pt; font-weight:500;
 }
 QPushButton#tabCloseButton:hover {
