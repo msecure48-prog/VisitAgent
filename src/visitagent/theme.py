@@ -60,10 +60,21 @@ QPushButton[variant="warning"] { background:#EA8A17; }
 QPushButton[variant="warning"]:hover { background:#C76D0C; }
 QPushButton[variant="danger"] { background:#DC4B55; }
 QPushButton[variant="danger"]:hover { background:#BE3542; }
-QCheckBox { spacing:9px; color:#34445D; font-weight:650; padding:5px 4px; }
-QCheckBox::indicator { width:20px; height:20px; border:2px solid #A8B8CC; border-radius:6px; background:white; }
-QCheckBox::indicator:hover { border-color:#2563EB; background:#EFF6FF; }
-QCheckBox::indicator:checked { background:#16A36A; border:2px solid #128457; }
+QCheckBox {
+ spacing:10px; color:#34445D; font-weight:650;
+ padding:7px 6px; min-height:34px;
+}
+QCheckBox::indicator {
+ width:22px; height:22px; min-width:22px; min-height:22px;
+ border:2px solid #8296B1; border-radius:6px; background:#FFFFFF;
+}
+QCheckBox::indicator:hover { border:2px solid #2563EB; background:#EFF6FF; }
+QCheckBox::indicator:checked {
+ background:#16A36A; border:2px solid #128457;
+}
+QCheckBox:disabled { color:#9AA8BA; }
+QScrollArea { background:transparent; border:0; }
+QScrollArea > QWidget > QWidget { background:transparent; }
 QTableWidget,QTableView {
  background:#FFFFFF; alternate-background-color:#F5F8FD; color:#26364F;
  border:1px solid #DCE5F0; border-radius:12px; gridline-color:#E8EEF6;
