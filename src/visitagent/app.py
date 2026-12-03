@@ -354,10 +354,16 @@ class MainWindow(QMainWindow):
         self.step_selection_box.setLayout(step_selection_layout)
         self.step_selection_box.setMaximumWidth(260)
 
-        hint = QLabel("تاریخ‌ها را به شکل سال/ماه/روز وارد کنید.")
-        hint.setWordWrap(True)
         save_button = QPushButton("ذخیره و ادامه")
+        save_button.setObjectName("primaryActionButton")
         save_button.clicked.connect(self.save_program)
+        new_button = QPushButton("ثبت جدید")
+        new_button.setObjectName("secondaryActionButton")
+        new_button.clicked.connect(self.clear_new_program_form)
+        action_row = QHBoxLayout()
+        action_row.setSpacing(8)
+        action_row.addWidget(save_button)
+        action_row.addWidget(new_button)
 
         form_column = QWidget()
         form_column_layout = QVBoxLayout()
@@ -370,8 +376,7 @@ class MainWindow(QMainWindow):
         ):
             field.setMinimumWidth(0)
         form_column_layout.addLayout(form)
-        form_column_layout.addWidget(hint)
-        form_column_layout.addWidget(save_button, alignment=Qt.AlignmentFlag.AlignRight)
+        form_column_layout.addLayout(action_row)
         form_column_layout.addStretch(1)
         form_column.setLayout(form_column_layout)
         form_column.setMinimumWidth(0)
@@ -598,6 +603,33 @@ class MainWindow(QMainWindow):
         for key in self.pending_source_files:
             self.pending_source_files[key] = None
             self.source_file_labels[key].clear()
+
+    def clear_new_program_form(self) -> None:
+        """Clear the entry form so a new program can be entered."""
+        answer = QMessageBox.question(
+            self,
+            "ثبت برنامه جدید",
+            "اطلاعات واردشده و فایل‌های انتخابی پاک شوند؟",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+
+        self.code_input.setText("000")
+        self.visitor_input.clear()
+        self.visited_input.clear()
+        self.start_date_input.clear()
+        self.end_date_input.clear()
+        self.program_type_input.setCurrentIndex(0)
+        self.pending_program_id = None if hasattr(self, "pending_program_id") else None
+        self.pending_source_program_id = None
+        for key in self.pending_source_files:
+            self.pending_source_files[key] = None
+            self.source_file_labels[key].clear()
+        for check in self.step_selection_checks.values():
+            check.setChecked(True)
+        self.code_input.setFocus()
 
     def select_source_file(self, category: str) -> None:
         """Choose or replace the single source file assigned to a workflow stage."""
