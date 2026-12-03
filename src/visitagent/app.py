@@ -1528,7 +1528,81 @@ class ProgramWorkflowDialog(QWidget):
             return
         self.refresh_report_files()
 
+    def _sync_saved_step_progress(self) -> None:
+        """Reflect locally saved section data in the final status table."""
+        preferences = self.store.get_step_preferences(self.program_id)
+
+        def mark_saved(step_key: str, details: str) -> None:
+            if preferences.get(step_key, True):
+                self.store.update_step(self.program_id, step_key, "completed", details)
+
+        organization = self.store.get_organization(self.program_id)
+        if organization is not None:
+            mark_saved(
+                "organization",
+                "اطلاعات سازماندهی در پرونده محلی ذخیره شد؛ سفر: "
+                f'{organization["travel_mode"]}، مدت نظارت: '
+                f'{organization["supervision_days"]} روز، مسافت: '
+                f'{organization["distance_km"] if organization["distance_km"] is not None else "ثبت نشده"} کیلومتر. '
+                "ثبت در سامانه اداره هنوز انجام نشده است.",
+            )
+
+        group_members = self.store.list_personnel(self.program_id, "group")
+        if group_members:
+            mark_saved(
+                "group",
+                f"{len(group_members)} عضو گروه در پرونده محلی ذخیره شده است؛ "
+                "ثبت در سامانه اداره هنوز انجام نشده است.",
+            )
+
+        agreements = self.store.list_agreements(self.program_id)
+        if agreements:
+            mark_saved(
+                "agreements",
+                f"{len(agreements)} شرح توافق در پرونده محلی ذخیره شده است؛ "
+                "ثبت در سامانه اداره هنوز انجام نشده است.",
+            )
+
+        for action_type, step_key, title in (
+            ("commendation", "commendations", "تشویق"),
+            ("discipline", "discipline", "تنبیه"),
+        ):
+            actions = self.store.list_personnel_actions(self.program_id, action_type)
+            if actions:
+                mark_saved(
+                    step_key,
+                    f"{len(actions)} مورد {title} در پرونده محلی ذخیره شده است؛ "
+                    "ثبت در سامانه اداره هنوز انجام نشده است.",
+                )
+
+        program = self.store.get_program(self.program_id)
+        if program and program["program_type"] == "بازدید":
+            # A review target is not applicable to visit programs.
+            return
+        review_targets = self.store.list_review_targets(self.program_id)
+        if review_targets and preferences.get("review", True):
+            target = review_targets[-1]
+            items = self.store.list_review_items(int(target["id"]))
+            if items:
+                enabled_count = sum(1 for item in items if bool(item["enabled"]))
+                disabled_count = len(items) - enabled_count
+                mark_saved(
+                    "review",
+                    f'بازبینه «{target["target_code"]}» با {len(items)} بند ذخیره شد؛ '
+                    f"{enabled_count} بند فعال و {disabled_count} بند غیرفعال است. "
+                    "ثبت در سامانه اداره هنوز انجام نشده است.",
+                )
+
+        report_files = self.store.list_source_files(self.program_id, "report")
+        if report_files and preferences.get("report", True):
+            self.store.update_step(
+                self.program_id, "report", "pending",
+                f'فایل اصلی گزارش «{report_files[-1]["original_name"]}» در پرونده محلی نگهداری می‌شود؛ '
+                "پس از ثبت و تأیید در سامانه اداره وضعیت تکمیل خواهد شد.",
+            )
+
     def refresh(self) -> None:
+        self._sync_saved_step_progress()
         names = dict(WORKFLOW_STEPS)
         steps = self.store.list_steps(self.program_id)
         self.step_table.setRowCount(len(steps))
