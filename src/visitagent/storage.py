@@ -816,6 +816,8 @@ class LocalStore:
             raise ValueError("personnel_code cannot be empty")
         if role not in {"group", "commendation", "discipline"}:
             raise ValueError(f"Invalid personnel role: {role}")
+        if role == "group" and (len(code) != 9 or not code.isdigit()):
+            raise ValueError("شماره پرسنلی اعضای گروه باید دقیقاً ۹ رقم باشد.")
         with self.connect() as connection:
             cursor = connection.execute(
                 """INSERT OR IGNORE INTO personnel (program_id, personnel_code, role)
