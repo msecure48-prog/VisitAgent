@@ -162,7 +162,7 @@ QHeaderView::section {
 }
 QTableWidget::item { padding:7px; border-bottom:1px solid #EDF1F7; }
 QScrollBar:vertical {
- background:#E3ECF8; width:34px; margin:3px 3px; border:1px solid #C5D6EB;
+ background:#E3ECF8; width:20px; margin:3px 3px; border:1px solid #C5D6EB;
  border-radius:8px;
 }
 QScrollBar::handle:vertical {
