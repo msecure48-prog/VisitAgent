@@ -171,7 +171,7 @@ QTableWidget::item:hover { background: #F0F7F8; }
 QScrollArea { background: transparent; border: 0; }
 QScrollArea > QWidget > QWidget { background: transparent; }
 QScrollBar:vertical {
-    background: #EDF2F6; width: 13px; margin: 3px;
+    background: #EDF2F6; width: 20px; margin: 3px;
     border: 0; border-radius: 6px;
 }
 QScrollBar::handle:vertical {
