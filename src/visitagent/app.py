@@ -1319,7 +1319,6 @@ class ProgramWorkflowDialog(QWidget):
         self.refresh_review_targets()
         self.refresh_agreements()
         self.refresh_personnel_actions()
-        self.refresh_report_files()
         people = self.store.list_personnel(self.program_id, "group")
         self.personnel_codes_input.setText(" - ".join(people))
 
