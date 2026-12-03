@@ -753,19 +753,36 @@ class ProgramWorkflowDialog(QWidget):
         )
 
         self.personnel_box = QGroupBox("۲. گروه")
-        personnel_layout = QHBoxLayout()
-        self.personnel_codes_input = QLineEdit()
-        self.personnel_codes_input.setReadOnly(True)
-        self.personnel_codes_input.setPlaceholderText("شماره پرسنلی اعضای گروه پس از انتخاب نمایش داده می‌شود")
-        self.personnel_codes_input.setMinimumHeight(36)
-        personnel_search_button = QPushButton("🔍 افزودن عضو")
-        personnel_search_button.setToolTip("افزودن شماره پرسنلی عضو گروه")
-        personnel_search_button.setFixedHeight(36)
-        personnel_search_button.clicked.connect(self.add_group_member)
-        personnel_layout.addWidget(self.personnel_codes_input, 1)
-        personnel_layout.addWidget(personnel_search_button)
+        personnel_layout = QVBoxLayout()
+        personnel_entry = QHBoxLayout()
+        self.group_code_input = QLineEdit()
+        self.group_code_input.setPlaceholderText("شماره پرسنلی عضو گروه (دقیقاً ۹ رقم)")
+        self.group_code_input.setMinimumHeight(36)
+        group_add_button = QPushButton("🔍 افزودن عضو")
+        group_add_button.setObjectName("primaryActionButton")
+        group_add_button.setFixedHeight(36)
+        group_add_button.clicked.connect(self.add_group_member)
+        personnel_entry.addWidget(self.group_code_input, 1)
+        personnel_entry.addWidget(group_add_button)
+        personnel_layout.addLayout(personnel_entry)
+        personnel_layout.addWidget(QLabel("اعضای ثبت‌شده گروه:"))
+        self.group_members_table = QTableWidget(0, 1)
+        self.group_members_table.setHorizontalHeaderLabels(["شماره پرسنلی"])
+        self.group_members_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.group_members_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.group_members_table.setAlternatingRowColors(True)
+        self.group_members_table.setMinimumHeight(105)
+        self.group_members_table.setMaximumHeight(155)
+        self.group_members_table.horizontalHeader().setStretchLastSection(True)
+        personnel_layout.addWidget(self.group_members_table)
+        group_actions = QHBoxLayout()
+        group_delete_button = QPushButton("حذف عضو انتخاب‌شده")
+        group_delete_button.clicked.connect(self.delete_group_member)
+        group_actions.addWidget(group_delete_button)
+        group_actions.addStretch(1)
+        personnel_layout.addLayout(group_actions)
         self.personnel_box.setLayout(personnel_layout)
-        self.personnel_box.setMaximumWidth(420)
+        self.personnel_box.setMaximumWidth(650)
 
         right_panel = QWidget()
         right_panel.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
@@ -1413,7 +1430,11 @@ class ProgramWorkflowDialog(QWidget):
         self.refresh_agreements()
         self.refresh_personnel_actions()
         people = self.store.list_personnel(self.program_id, "group")
-        self.personnel_codes_input.setText(" - ".join(people))
+        self.group_members_table.setRowCount(len(people))
+        for row_index, personnel_code in enumerate(people):
+            self.group_members_table.setItem(
+                row_index, 0, QTableWidgetItem(str(personnel_code))
+            )
 
     def save_step(self) -> None:
         row = self.step_table.currentRow()
@@ -1439,10 +1460,10 @@ class ProgramWorkflowDialog(QWidget):
         self.refresh()
 
     def add_group_member(self) -> None:
-        code, accepted = QInputDialog.getText(
-            self, "افزودن عضو گروه", "شماره پرسنلی را وارد کنید (دقیقاً ۹ رقم):"
-        )
-        if not accepted:
+        code = self.group_code_input.text().strip()
+        if not code:
+            QMessageBox.information(self, "شماره پرسنلی", "ابتدا شماره پرسنلی را وارد کنید.")
+            self.group_code_input.setFocus()
             return
         try:
             added = self.store.add_personnel(self.program_id, code, "group")
@@ -1452,6 +1473,25 @@ class ProgramWorkflowDialog(QWidget):
         if not added:
             QMessageBox.information(self, "عضو تکراری", "این شماره پرسنلی قبلاً به گروه اضافه شده است.")
             return
+        self.group_code_input.clear()
+        self.refresh()
+
+    def delete_group_member(self) -> None:
+        row = self.group_members_table.currentRow()
+        if row < 0:
+            QMessageBox.information(self, "انتخاب عضو", "ابتدا عضو موردنظر را از جدول انتخاب کنید.")
+            return
+        item = self.group_members_table.item(row, 0)
+        if item is None:
+            return
+        code = item.text()
+        confirm = QMessageBox.question(
+            self, "حذف عضو گروه",
+            f"عضو با شماره پرسنلی {code} از گروه حذف شود؟",
+        )
+        if confirm != QMessageBox.StandardButton.Yes:
+            return
+        self.store.delete_personnel(self.program_id, code, "group")
         self.refresh()
 
 
