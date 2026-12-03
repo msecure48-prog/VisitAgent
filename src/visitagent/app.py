@@ -161,8 +161,10 @@ class MainWindow(QMainWindow):
         heading.setObjectName("appTitle")
         self.tabs = QTabWidget()
         self.tabs.addTab(self._build_entry_tab(), "ثبت برنامه")
-        self.tabs.addTab(self._build_list_tab(), "برنامه‌های ذخیره‌شده")
-        self.tabs.addTab(self._build_reports_tab(), "گزارش‌گیری")
+        self.saved_programs_page = self._build_list_tab()
+        self.reports_page = self._build_reports_tab()
+        self.tabs.addTab(self.saved_programs_page, "برنامه‌های ذخیره‌شده")
+        self.tabs.addTab(self.reports_page, "گزارش‌گیری")
 
         root = QVBoxLayout()
         root.setContentsMargins(16, 14, 16, 16)
@@ -206,10 +208,10 @@ class MainWindow(QMainWindow):
             current.refresh()
             self.refresh_programs()
             return
-        if self.tabs.currentIndex() == 1:
+        if current is getattr(self, "saved_programs_page", None):
             self.refresh_programs()
             return
-        if self.tabs.currentIndex() == 2:
+        if current is getattr(self, "reports_page", None):
             self.open_reports()
             return
         self.refresh_programs()
