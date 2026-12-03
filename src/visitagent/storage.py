@@ -70,7 +70,7 @@ CREATE TABLE IF NOT EXISTS step_runs (
 CREATE TABLE IF NOT EXISTS organization_details (
     program_id INTEGER PRIMARY KEY REFERENCES programs(id) ON DELETE CASCADE,
     travel_mode TEXT NOT NULL DEFAULT 'زمینی',
-    supervision_days REAL NOT NULL DEFAULT 1,
+    supervision_days REAL NOT NULL DEFAULT 0,
     distance_km REAL,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -458,13 +458,13 @@ class LocalStore:
 
     def save_organization(
         self, program_id: int, travel_mode: str = "زمینی",
-        supervision_days: float = 1, distance_km: float | None = None,
+        supervision_days: float = 0, distance_km: float | None = None,
     ) -> None:
         """Save the organization section without contacting the office portal."""
         if travel_mode not in {"زمینی", "هوایی"}:
             raise ValueError("travel_mode must be زمینی or هوایی")
-        if supervision_days <= 0:
-            raise ValueError("supervision_days must be greater than zero")
+        if supervision_days < 0:
+            raise ValueError("supervision_days cannot be negative")
         if distance_km is not None and distance_km < 0:
             raise ValueError("distance_km cannot be negative")
         with self.connect() as connection:
