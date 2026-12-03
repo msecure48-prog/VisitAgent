@@ -9,15 +9,17 @@ from typing import Iterable
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont, QPageLayout, QTextDocument
+import re
+
+from PySide6.QtCore import QCalendar, QDate, QLocale, Qt
+from PySide6.QtGui import QAction, QColor, QFont, QPageLayout, QTextCharFormat, QTextDocument
 from PySide6.QtPrintSupport import QPrintDialog, QPrinter
 from visitagent.theme import decorate_window
 
 from PySide6.QtWidgets import (
-    QComboBox, QDialog, QFileDialog, QGridLayout, QHBoxLayout, QLabel,
-    QLineEdit, QMessageBox, QPushButton, QTableWidget, QTableWidgetItem,
-    QVBoxLayout, QWidget,
+    QCalendarWidget, QComboBox, QDialog, QFileDialog, QGridLayout, QHBoxLayout,
+    QLabel, QLineEdit, QMessageBox, QPushButton, QStyle, QTableWidget,
+    QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
 
@@ -101,6 +103,94 @@ def create_report_document(rows: Iterable[object]) -> QTextDocument:
     return document
 
 
+class JalaliReportDateEdit(QLineEdit):
+    """Read-only Jalali date field with the same calendar popup as program registration."""
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setReadOnly(True)
+        self.setPlaceholderText("برای انتخاب تاریخ کلیک کنید")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        action = QAction(
+            self.style().standardIcon(QStyle.StandardPixmap.SP_FileDialogContentsView),
+            "بازکردن تقویم شمسی",
+            self,
+        )
+        action.triggered.connect(self.open_calendar)
+        self.addAction(action, QLineEdit.ActionPosition.TrailingPosition)
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.open_calendar()
+        super().mousePressEvent(event)
+
+    def text(self) -> str:
+        return super().text().translate(
+            str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+        )
+
+    def open_calendar(self) -> None:
+        dialog = QDialog(self)
+        dialog.setObjectName("jalaliCalendarDialog")
+        dialog.setWindowTitle("انتخاب تاریخ شمسی")
+        dialog.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        dialog.setFixedSize(340, 365)
+        layout = QVBoxLayout(dialog)
+        title = QLabel("تاریخ موردنظر را انتخاب کنید")
+        title.setObjectName("calendarTitle")
+        calendar = QCalendarWidget()
+        jalali = QCalendar(QCalendar.System.Jalali)
+        calendar.setCalendar(jalali)
+        calendar.setLocale(QLocale(QLocale.Language.Persian, QLocale.Country.Iran))
+        calendar.setFirstDayOfWeek(Qt.DayOfWeek.Saturday)
+        calendar.setGridVisible(True)
+        calendar.setVerticalHeaderFormat(QCalendarWidget.VerticalHeaderFormat.NoVerticalHeader)
+        calendar.setHorizontalHeaderFormat(QCalendarWidget.HorizontalHeaderFormat.ShortDayNames)
+        calendar.setDateEditEnabled(False)
+        current = QDate.currentDate()
+        match = re.fullmatch(r"(\\d{4})/(\\d{1,2})/(\\d{1,2})", self.text())
+        if match:
+            parsed = jalali.dateFromParts(
+                int(match.group(1)), int(match.group(2)), int(match.group(3))
+            )
+            if parsed.isValid():
+                current = parsed
+        calendar.setSelectedDate(current)
+        parts = jalali.partsFromDate(current)
+        calendar.setCurrentPage(parts.year, parts.month)
+        friday_format = QTextCharFormat()
+        friday_format.setForeground(QColor("#DC3545"))
+        calendar.setWeekdayTextFormat(Qt.DayOfWeek.Friday, friday_format)
+        buttons = QHBoxLayout()
+        today_button = QPushButton("امروز")
+        today_button.setObjectName("calendarTodayButton")
+        confirm_button = QPushButton("تأیید تاریخ")
+        confirm_button.setObjectName("calendarConfirmButton")
+        cancel_button = QPushButton("انصراف")
+        cancel_button.setObjectName("calendarCancelButton")
+        today_button.clicked.connect(lambda: calendar.setSelectedDate(QDate.currentDate()))
+
+        def accept_selected_date(selected_date: QDate | None = None) -> None:
+            chosen = selected_date or calendar.selectedDate()
+            date_parts = jalali.partsFromDate(chosen)
+            if date_parts.isValid():
+                value = f"{date_parts.year:04d}/{date_parts.month:02d}/{date_parts.day:02d}"
+                self.setText(value.translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")))
+                dialog.accept()
+
+        calendar.activated.connect(accept_selected_date)
+        confirm_button.clicked.connect(lambda: accept_selected_date())
+        cancel_button.clicked.connect(dialog.reject)
+        buttons.addWidget(today_button)
+        buttons.addStretch(1)
+        buttons.addWidget(cancel_button)
+        buttons.addWidget(confirm_button)
+        layout.addWidget(title)
+        layout.addWidget(calendar)
+        layout.addLayout(buttons)
+        dialog.exec()
+
+
 class ReportDialog(QWidget):
     """Combined filters and export for locally stored program records."""
 
@@ -127,12 +217,13 @@ class ReportDialog(QWidget):
             ("discipline_personnel", "شماره پرسنلی تنبیه‌شده"),
         ]
         for key, label in definitions:
-            field = QLineEdit()
-            field.setPlaceholderText(
-                "بدون محدودیت"
-                if key not in {"date_from", "date_to"}
-                else "مثال: 1405/09/01"
+            field = (
+                JalaliReportDateEdit()
+                if key in {"date_from", "date_to"}
+                else QLineEdit()
             )
+            if key not in {"date_from", "date_to"}:
+                field.setPlaceholderText("بدون محدودیت")
             field.setMinimumWidth(90)
             self.fields[key] = field
             filter_items.append((label, key, field))
