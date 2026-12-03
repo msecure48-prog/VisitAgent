@@ -1481,11 +1481,13 @@ class ProgramWorkflowDialog(QWidget):
         self.review_items_table.blockSignals(False)
 
     def _apply_review_row_state(self, row_index: int, enabled: bool) -> None:
-        """Apply a clearly visible soft-red disabled state to every cell in a review row."""
+        """Apply a strong red disabled state to every cell in a checked review row."""
         if row_index < 0 or row_index >= self.review_items_table.rowCount():
             return
-        row_color = QColor("#FCA5A5") if not enabled else QColor("#FFFFFF")
-        text_color = QColor("#7F1D1D") if not enabled else QColor("#26364F")
+        # A checked checkbox means this item is disabled: use a saturated red
+        # background and white text so the entire row is unmistakable.
+        row_color = QColor("#D50000") if not enabled else QColor("#FFFFFF")
+        text_color = QColor("#FFFFFF") if not enabled else QColor("#26364F")
         for column in range(self.review_items_table.columnCount()):
             cell = self.review_items_table.item(row_index, column)
             if cell is not None:
