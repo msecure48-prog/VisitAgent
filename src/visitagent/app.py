@@ -792,19 +792,27 @@ class ProgramWorkflowDialog(QWidget):
             ("تنبیهات", "discipline"),
             ("گزارش", "report"),
         ]
-        self.submission_overview_table = QTableWidget(len(self.submission_step_names), 2)
-        self.submission_overview_table.setHorizontalHeaderLabels(["ردیف", "بخش‌های قابل ارسال"])
+        self.submission_overview_table = QTableWidget(len(self.submission_step_names), 3)
+        self.submission_overview_table.setHorizontalHeaderLabels(
+            ["ردیف", "بخش‌های قابل ارسال", "توضیحات و اطلاعات ثبت‌شده"]
+        )
         self.submission_overview_table.verticalHeader().setVisible(False)
         self.submission_overview_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.submission_overview_table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
         self.submission_overview_table.horizontalHeader().setStretchLastSection(True)
+        self.submission_overview_table.setColumnWidth(0, 55)
+        self.submission_overview_table.setColumnWidth(1, 150)
+        self.submission_overview_table.setWordWrap(True)
         self.submission_overview_table.setMaximumHeight(310)
         for row, (title, _key) in enumerate(self.submission_step_names):
             number_item = QTableWidgetItem(str(row + 1))
             number_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             title_item = QTableWidgetItem(title)
+            detail_item = QTableWidgetItem("در انتظار ثبت اطلاعات")
+            detail_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             self.submission_overview_table.setItem(row, 0, number_item)
             self.submission_overview_table.setItem(row, 1, title_item)
+            self.submission_overview_table.setItem(row, 2, detail_item)
         status_layout.addWidget(self.submission_overview_table)
 
         run_agent = QPushButton("تأیید نهایی و ارسال به سامانه")
@@ -1891,8 +1899,70 @@ class ProgramWorkflowDialog(QWidget):
                 "پس از ثبت و تأیید در سامانه اداره وضعیت تکمیل خواهد شد.",
             )
 
+    def _refresh_submission_overview(self) -> None:
+        """Show a concise, live summary of the locally prepared data per section."""
+        preferences = self.store.get_step_preferences(self.program_id)
+        summaries = {
+            "prediction": "اطلاعات پایه برنامه برای ثبت آماده است.",
+            "organization": "اطلاعات سازماندهی ثبت نشده است.",
+            "group": "عضوی برای گروه ثبت نشده است.",
+            "review": "بند بازبینه‌ای ثبت نشده است.",
+            "agreements": "بند توافقی ثبت نشده است.",
+            "commendations": "مورد تشویقی ثبت نشده است.",
+            "discipline": "مورد تنبیهی ثبت نشده است.",
+            "report": "فایل گزارش انتخاب نشده است.",
+        }
+
+        organization = self.store.get_organization(self.program_id)
+        if organization is not None:
+            distance = organization["distance_km"]
+            summaries["organization"] = (
+                f'سفر {organization["travel_mode"]}؛ '
+                f'{organization["supervision_days"]} روز نظارت؛ '
+                f'{distance if distance is not None else "مسافت ثبت نشده"} کیلومتر'
+            )
+
+        members = self.store.list_personnel(self.program_id, "group")
+        if members:
+            summaries["group"] = f"{len(members)} عضو گروه ثبت شده است."
+
+        agreements = self.store.list_agreements(self.program_id)
+        if agreements:
+            summaries["agreements"] = f"{len(agreements)} بند توافق ثبت شده است."
+
+        for action_type, key, label in (
+            ("commendation", "commendations", "تشویق"),
+            ("discipline", "discipline", "تنبیه"),
+        ):
+            actions = self.store.list_personnel_actions(self.program_id, action_type)
+            if actions:
+                summaries[key] = f"{len(actions)} نفر/مورد {label} ثبت شده است."
+
+        targets = self.store.list_review_targets(self.program_id)
+        if targets:
+            items = self.store.list_review_items(int(targets[-1]["id"]))
+            if items:
+                enabled = sum(1 for item in items if bool(item["enabled"]))
+                summaries["review"] = (
+                    f"{len(items)} بند بازبینه ثبت شده؛ {enabled} بند فعال است."
+                )
+
+        reports = self.store.list_source_files(self.program_id, "report")
+        if reports:
+            summaries["report"] = f'فایل گزارش «{reports[-1]["original_name"]}» انتخاب و ذخیره شده است.'
+
+        for row, (_title, key) in enumerate(self.submission_step_names):
+            detail_item = self.submission_overview_table.item(row, 2)
+            if detail_item is None:
+                continue
+            if not preferences.get(key, True):
+                detail_item.setText("این بخش برای این برنامه غیرفعال شده است.")
+            else:
+                detail_item.setText(summaries.get(key, "اطلاعاتی ثبت نشده است."))
+
     def refresh(self) -> None:
         self._sync_saved_step_progress()
+        self._refresh_submission_overview()
         self.refresh_review_targets()
         self.refresh_agreements()
         self.refresh_personnel_actions()
