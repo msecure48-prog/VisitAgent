@@ -257,7 +257,9 @@ class LocalStore:
                            WHERE program_id = ? AND step_key = ?""",
                         (program_id, key),
                     )
-                elif current and current["status"] == "skipped" and current["details"] == "غیرفعال توسط کاربر":
+                elif current and current["status"] == "skipped" and current["details"] in {
+                    "غیرفعال توسط کاربر", "برای برنامه بازدید نیاز نیست"
+                }:
                     new_status = "pending"
                     new_details = ""
                     connection.execute(
@@ -429,16 +431,16 @@ class LocalStore:
                     raise ValueError("Program was not found.")
                 complete_target = connection.execute(
                         """SELECT 1 FROM review_targets AS target
-                           JOIN review_items AS item ON item.target_id = target.id
-                           WHERE target.program_id = ?
-                           GROUP BY target.id
-                           HAVING COUNT(item.id) >= 1
-                           LIMIT 1""",
-                        (program_id,),
+                       JOIN review_items AS item ON item.target_id = target.id
+                       WHERE target.program_id = ?
+                       GROUP BY target.id
+                       HAVING COUNT(item.id) >= 5
+                       LIMIT 1""",
+                    (program_id,),
                 ).fetchone()
                 if complete_target is None:
                     raise ValueError(
-                        "The review step requires a saved review target with at least one checklist item."
+                        "The review step requires a saved review target with at least five checklist items."
                     )
         with self.connect() as connection:
             cursor = connection.execute(
