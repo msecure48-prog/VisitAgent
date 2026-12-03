@@ -56,6 +56,41 @@ from visitagent.reports import ReportDialog
 from visitagent.theme import apply_application_theme, decorate_window
 
 
+class RightAlignedGroupBox(QGroupBox):
+    """Group box with a separately positioned, reliably right-aligned title label."""
+
+    def __init__(self, title: str, parent: QWidget | None = None) -> None:
+        super().__init__("", parent)
+        self.title_label = QLabel(title, self)
+        self.title_label.setObjectName("rightAlignedGroupTitle")
+        self.title_label.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        self.title_label.setAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        )
+        self.title_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.title_label.setStyleSheet(
+            "QLabel#rightAlignedGroupTitle {"
+            "background:#FACC15; color:#713F12; border:0; border-radius:7px;"
+            "padding:3px 11px; font-size:10.5pt; font-weight:750;"
+            "}"
+        )
+        self.title_label.adjustSize()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self.title_label.adjustSize()
+        title_size = self.title_label.sizeHint()
+        title_width = min(title_size.width(), max(80, self.width() - 30))
+        title_height = title_size.height()
+        self.title_label.setGeometry(
+            max(15, self.width() - title_width - 15),
+            0,
+            title_width,
+            title_height,
+        )
+        self.title_label.raise_()
+
+
 class ReviewRowDelegate(QStyledItemDelegate):
     """Render disabled review rows with a guaranteed deep-red/white palette."""
 
@@ -486,7 +521,7 @@ class MainWindow(QMainWindow):
         self.program_type_input.addItems(["بازدید", "بازرسی"])
 
         # A locally styled connection card: purple styling is scoped to this card only.
-        self.intranet_connection_card = QGroupBox("اتصال به سامانه")
+        self.intranet_connection_card = RightAlignedGroupBox("اتصال به سامانه")
         self.intranet_connection_card.setObjectName("intranetConnectionCard")
         self.intranet_connection_card.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self.intranet_connection_card.setAlignment(Qt.AlignmentFlag.AlignRight)
@@ -531,6 +566,12 @@ class MainWindow(QMainWindow):
         connection_row.addWidget(self.intranet_connection_status)
 
         self.intranet_connection_card.setLayout(connection_row)
+        self.intranet_connection_card.title_label.setStyleSheet(
+            "QLabel#rightAlignedGroupTitle {"
+            "background:#A855F7; color:#3B0764; border:1px solid #9333EA;"
+            "border-radius:7px; padding:3px 11px; font-size:10.5pt; font-weight:800;"
+            "}"
+        )
         self.intranet_connection_card.setStyleSheet("""
             QGroupBox#intranetConnectionCard {
                 background-color: #D8B4FE;
@@ -627,7 +668,7 @@ class MainWindow(QMainWindow):
             self.source_file_buttons[key] = choose_button
 
         # The step-selection panel must exist before it is added to the layout.
-        self.step_selection_box = QGroupBox("بخش‌هایی که ایجنت باید ثبت کند")
+        self.step_selection_box = RightAlignedGroupBox("بخش‌هایی که ایجنت باید ثبت کند")
         self.step_selection_box.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self.step_selection_box.setAlignment(Qt.AlignmentFlag.AlignRight)
         step_selection_layout = QVBoxLayout()
@@ -1610,7 +1651,7 @@ class ProgramWorkflowDialog(QWidget):
         new_program_button.setMinimumHeight(42)
         new_program_button.clicked.connect(self.start_new_program)
         status_layout.addWidget(new_program_button)
-        organization_box = QGroupBox("سازماندهی .۱")
+        organization_box = RightAlignedGroupBox("سازماندهی .۱")
         organization_box.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         organization_box.setAlignment(Qt.AlignmentFlag.AlignRight)
         self.organization_box = organization_box
@@ -1656,7 +1697,7 @@ class ProgramWorkflowDialog(QWidget):
 
         organization_box.setLayout(organization_row)
 
-        self.review_box = QGroupBox("بازبینه .۳")
+        self.review_box = RightAlignedGroupBox("بازبینه .۳")
         self.review_box.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self.review_box.setAlignment(Qt.AlignmentFlag.AlignRight)
         review_layout = QVBoxLayout()
@@ -1747,7 +1788,7 @@ class ProgramWorkflowDialog(QWidget):
         review_layout.addLayout(review_actions)
         self.review_box.setLayout(review_layout)
 
-        self.agreements_box = QGroupBox("توافقات .۴")
+        self.agreements_box = RightAlignedGroupBox("توافقات .۴")
         self.agreements_box.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self.agreements_box.setAlignment(Qt.AlignmentFlag.AlignRight)
         agreements_layout = QVBoxLayout()
@@ -1772,7 +1813,7 @@ class ProgramWorkflowDialog(QWidget):
             "تنبیهات .۴ — ماده ۱۱۶", "discipline", 116
         )
 
-        self.personnel_box = QGroupBox("گروه .۲")
+        self.personnel_box = RightAlignedGroupBox("گروه .۲")
         self.personnel_box.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self.personnel_box.setAlignment(Qt.AlignmentFlag.AlignRight)
         personnel_layout = QVBoxLayout()
@@ -2156,7 +2197,7 @@ class ProgramWorkflowDialog(QWidget):
     def _build_personnel_action_box(
         self, title: str, action_type: str, article_number: int
     ) -> QGroupBox:
-        box = QGroupBox(title)
+        box = RightAlignedGroupBox(title)
         box.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         box.setAlignment(Qt.AlignmentFlag.AlignRight)
         layout = QVBoxLayout()
