@@ -645,7 +645,7 @@ class ProgramWorkflowDialog(QWidget):
         save_step = QPushButton("ذخیره وضعیت مرحله انتخاب‌شده")
         save_step.clicked.connect(self.save_step)
         status_layout.addWidget(save_step, alignment=Qt.AlignmentFlag.AlignLeft)
-        run_agent = QPushButton("اجرای ایجنت")
+        run_agent = QPushButton("تأیید نهایی و ارسال به سامانه اداره")
         run_agent.setObjectName("primaryActionButton")
         run_agent.clicked.connect(self.run_agent)
         status_layout.addWidget(run_agent, alignment=Qt.AlignmentFlag.AlignLeft)
@@ -837,11 +837,12 @@ class ProgramWorkflowDialog(QWidget):
         layout.addWidget(actions_row)
         layout.addWidget(self.review_box)
         layout.addWidget(self.agreements_box)
+        self.workflow_layout = layout
         layout.addStretch(1)
-        status_button = QPushButton("مرحله بعد: بررسی نهایی و اجرا")
+        status_button = QPushButton("ثبت و ادامه")
         status_button.setObjectName("primaryActionButton")
         status_button.setMinimumHeight(42)
-        status_button.clicked.connect(self.open_status_window)
+        status_button.clicked.connect(self.open_review_final_window)
         layout.addWidget(status_button, alignment=Qt.AlignmentFlag.AlignHCenter)
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         content_widget = QWidget()
@@ -865,17 +866,54 @@ class ProgramWorkflowDialog(QWidget):
         self.refresh()
         decorate_window(self)
 
+    def open_review_final_window(self) -> None:
+        """Show the review section in a dedicated final-review window."""
+        self.refresh()
+        dialog = QDialog(self)
+        dialog.setWindowTitle("بازبینی نهایی اطلاعات")
+        dialog.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        dialog.resize(1050, 760)
+        dialog_layout = QVBoxLayout(dialog)
+
+        if self.review_box.isVisible():
+            self.workflow_layout.removeWidget(self.review_box)
+            dialog_layout.addWidget(self.review_box)
+        else:
+            note = QLabel("برای این برنامه از نوع «بازدید» است؛ ثبت بازبینه در این مرحله نیاز نیست.")
+            note.setWordWrap(True)
+            dialog_layout.addWidget(note)
+
+        continue_button = QPushButton("ثبت نهایی و اجرا")
+        continue_button.setObjectName("primaryActionButton")
+        continue_button.setMinimumHeight(44)
+        continue_button.clicked.connect(lambda: (dialog.accept(), self.open_status_window()))
+        dialog_layout.addWidget(continue_button, alignment=Qt.AlignmentFlag.AlignHCenter)
+
+        dialog.exec()
+        if self.review_box.parentWidget() is dialog:
+            dialog_layout.removeWidget(self.review_box)
+            self.workflow_layout.insertWidget(3, self.review_box)
+            self.review_box.setParent(self.workflow_layout.parentWidget())
+
     def open_status_window(self) -> None:
         self.refresh()
         self.status_dialog.exec()
 
     def run_agent(self) -> None:
+        answer = QMessageBox.question(
+            self.status_dialog,
+            "تأیید ارسال به سامانه اداره",
+            "آیا وضعیت ثبت همه بخش‌ها را بررسی کرده‌اید و برای ارسال اطلاعات به سامانه اداره تأیید می‌کنید؟",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
         QMessageBox.information(
             self.status_dialog,
             "اتصال سامانه هنوز آماده نیست",
-            "اطلاعات پرونده و وضعیت مراحل به‌صورت محلی ذخیره شده‌اند؛ "
-            "اما اتصال به سامانه اداره، ثبت اطلاعات و بارگذاری گزارش هنوز پیاده‌سازی و آزمایش نشده است. "
-            "بنابراین در این نسخه هیچ عملیاتی در سامانه اداره انجام نمی‌شود.",
+            "تأیید شما دریافت شد؛ اما اتصال به سامانه اداره، ورود و CAPTCHA و ثبت فرم‌ها "
+            "هنوز پیاده‌سازی و آزمایش نشده است. هیچ اطلاعاتی به سامانه اداره ارسال نشد.",
         )
 
     def _apply_step_preferences(self) -> None:
