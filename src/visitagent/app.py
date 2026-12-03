@@ -395,13 +395,12 @@ class MainWindow(QMainWindow):
 
         # Three compact file rows directly below the program fields.
         self.pending_source_files: dict[str, Path | None] = {
-            "review": None, "agreement": None, "report": None,
+            "agreement": None, "report": None,
         }
         self.pending_source_program_id: int | None = None
         self.source_file_labels: dict[str, QLineEdit] = {}
         self.source_file_buttons: dict[str, QPushButton] = {}
         source_file_specs = [
-            ("review", "انتخاب فایل بازبینه"),
             ("agreement", "انتخاب فایل توافقات"),
             ("report", "انتخاب فایل گزارش نهایی"),
         ]
@@ -804,7 +803,7 @@ class MainWindow(QMainWindow):
         """Choose or replace the single source file assigned to a workflow stage."""
         if category not in self.pending_source_files:
             return
-        if category in {"review", "agreement"}:
+        if category == "agreement":
             file_filter = "فایل Word (*.docx)"
             title = "انتخاب فایل Word"
         else:
@@ -815,7 +814,7 @@ class MainWindow(QMainWindow):
         if not selected:
             return
         path = Path(selected)
-        if category in {"review", "agreement"} and path.suffix.lower() != ".docx":
+        if category == "agreement" and path.suffix.lower() != ".docx":
             QMessageBox.warning(self, "نوع فایل نامعتبر", "برای بازبینه و توافقات فقط فایل Word با پسوند .docx پذیرفته می‌شود.")
             return
         if category == "report" and path.suffix.lower() not in REPORT_FILE_EXTENSIONS:
@@ -828,7 +827,6 @@ class MainWindow(QMainWindow):
         """Copy the three optional source files locally; never parse the final report."""
         failures: list[str] = []
         categories = {
-            "review": ("review", "ReviewSource"),
             "agreement": ("agreement", "AgreementSource"),
             "report": ("report", "FinalReport"),
         }
@@ -900,6 +898,204 @@ class MainWindow(QMainWindow):
                 self.program_table.setItem(row_index, column, item)
 
 
+
+
+
+class ReviewTargetDialog(QDialog):
+    """Independent review checklist and Word source for one review target."""
+
+    def __init__(self, store: LocalStore, target_id: int, parent=None) -> None:
+        super().__init__(parent)
+        self.store = store
+        self.target_id = target_id
+        self.target = self.store.get_review_target(target_id)
+        if self.target is None:
+            raise ValueError("بازبینه موردنظر پیدا نشد.")
+        self.setWindowTitle(f'جزئیات بازبینه {self.target["target_code"]}')
+        self.resize(1120, 650)
+        self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        root = QVBoxLayout(self)
+        source_row = QHBoxLayout()
+        self.source_label = QLabel(
+            Path(self.target["source_path"]).name if self.target["source_path"] else "فایل Word انتخاب نشده است"
+        )
+        self.source_label.setWordWrap(True)
+        choose = QPushButton("انتخاب فایل Word")
+        choose.clicked.connect(self.choose_source)
+        source_row.addWidget(self.source_label, 1)
+        source_row.addWidget(choose)
+        import_button = QPushButton("خواندن و افزودن بندها از Word")
+        import_button.clicked.connect(self.import_source)
+        source_row.addWidget(import_button)
+        root.addLayout(source_row)
+
+        self.table = QTableWidget(0, 8)
+        self.table.setHorizontalHeaderLabels(
+            ["غیرفعال", "ردیف", "متن بند", "نمره", "کیفیت", "رده خودی", "رده مافوق", "توضیحات"]
+        )
+        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
+        self.table.setAlternatingRowColors(False)
+        self.table.setItemDelegate(ReviewRowDelegate(self.table))
+        self.table.setEditTriggers(
+            QTableWidget.EditTrigger.DoubleClicked | QTableWidget.EditTrigger.EditKeyPressed
+        )
+        self.table.itemChanged.connect(self.on_item_changed)
+        self.table.cellClicked.connect(self.edit_text_cell)
+        root.addWidget(self.table, 1)
+        close_button = QPushButton("بستن")
+        close_button.clicked.connect(self.accept)
+        root.addWidget(close_button, alignment=Qt.AlignmentFlag.AlignLeft)
+        self.refresh_items()
+
+    def choose_source(self) -> None:
+        selected, _ = QFileDialog.getOpenFileName(
+            self, "انتخاب فایل Word بازبینه", "", "Word Document (*.docx)"
+        )
+        if not selected:
+            return
+        source = Path(selected)
+        if source.suffix.lower() != ".docx":
+            QMessageBox.warning(self, "نوع فایل نامعتبر", "فقط فایل Word با پسوند .docx پذیرفته می‌شود.")
+            return
+        try:
+            digest = sha256_file(source)
+            target_dir = self.store.database_path.parent / "Programs" / str(self.target["program_id"]) / "ReviewTargets" / str(self.target_id)
+            stored = target_dir / f"{digest[:16]}_{source.name}"
+            copy_report_file(source, stored, expected_sha256=digest)
+            self.store.set_review_target_source(self.target_id, str(stored))
+            self.target = self.store.get_review_target(self.target_id)
+            self.source_label.setText(source.name)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "ذخیره فایل ناموفق", str(exc))
+
+    def import_source(self) -> None:
+        source_path = str(self.target["source_path"] or "")
+        if not source_path or not Path(source_path).is_file():
+            QMessageBox.information(self, "فایل بازبینه", "ابتدا فایل Word همین بازبینه را انتخاب کنید.")
+            return
+        try:
+            imported = extract_review_items(source_path)
+            if not imported:
+                raise ValueError("هیچ بندی از جدول Word شناسایی نشد.")
+            # Import is replace-on-confirm: a repeated import cannot duplicate rows.
+            answer = QMessageBox.question(
+                self, "جایگزینی بندها",
+                f"{len(imported)} بند شناسایی شد. بندهای فعلی همین بازبینه با اطلاعات فایل جایگزین شوند؟",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+            existing = self.store.list_review_items(self.target_id)
+            for item in existing:
+                self.store.delete_review_item(int(item["id"]))
+            for order, item in enumerate(imported, start=1):
+                self.store.add_review_item(
+                    self.target_id, str(item["item_text"]), float(item["score"]),
+                    float(item["execution_quality"]), str(item["own_rank"]),
+                    str(item["superior_rank"]), str(item["notes"]), order,
+                )
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "خواندن فایل بازبینه ناموفق", str(exc))
+            return
+        self.refresh_items()
+
+    def refresh_items(self) -> None:
+        rows = self.store.list_review_items(self.target_id)
+        self.table.blockSignals(True)
+        self.table.setRowCount(len(rows))
+        for row_index, row in enumerate(rows):
+            enabled = bool(row["enabled"])
+            checkbox = QTableWidgetItem("")
+            checkbox.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsUserCheckable)
+            checkbox.setCheckState(Qt.CheckState.Unchecked if enabled else Qt.CheckState.Checked)
+            checkbox.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.table.setItem(row_index, 0, checkbox)
+            values = (row["item_order"], row["item_text"], row["score"], row["execution_quality"], row["own_rank"], row["superior_rank"], row["notes"])
+            for column, value in enumerate(values, start=1):
+                cell = QTableWidgetItem(str(value))
+                if column in (3, 4, 5, 6):
+                    cell.setFlags(cell.flags() | Qt.ItemFlag.ItemIsEditable)
+                if column == 2:
+                    cell.setData(Qt.ItemDataRole.UserRole, int(row["id"]))
+                self.table.setItem(row_index, column, cell)
+            self.apply_row_state(row_index, enabled)
+        self.table.blockSignals(False)
+
+    def apply_row_state(self, row: int, enabled: bool) -> None:
+        for column in range(self.table.columnCount()):
+            cell = self.table.item(row, column)
+            if cell is not None:
+                cell.setData(ReviewRowDelegate.DISABLED_ROW_ROLE, not enabled)
+        self.table.setRowHeight(row, 36)
+        self.table.viewport().update()
+
+    def on_item_changed(self, item: QTableWidgetItem) -> None:
+        identity = self.table.item(item.row(), 2)
+        item_id = identity.data(Qt.ItemDataRole.UserRole) if identity else None
+        if item_id is None:
+            return
+        if item.column() == 0:
+            enabled = item.checkState() != Qt.CheckState.Checked
+            try:
+                self.store.set_review_item_enabled(int(item_id), enabled)
+            except ValueError as exc:
+                QMessageBox.warning(self, "تغییر وضعیت ناموفق", str(exc))
+                self.refresh_items()
+                return
+            self.apply_row_state(item.row(), enabled)
+            return
+        if item.column() not in (2, 3, 4, 5, 6, 7):
+            return
+        values = [self.table.item(item.row(), column).text() for column in range(2, 8)]
+        try:
+            number_map = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩٫", "01234567890123456789.")
+            score = float(values[1].translate(number_map).replace(",", "."))
+            quality = float(values[2].translate(number_map).replace(",", "."))
+            self.store.update_review_item(int(item_id), values[0], score, quality, values[3], values[4], values[5])
+        except (ValueError, TypeError) as exc:
+            QMessageBox.warning(self, "ویرایش بند ناموفق", str(exc) or "نمره و کیفیت باید عدد معتبر باشند.")
+            self.refresh_items()
+
+    def edit_text_cell(self, row: int, column: int) -> None:
+        if column not in (2, 7):
+            return
+        cell = self.table.item(row, column)
+        identity = self.table.item(row, 2)
+        item_id = identity.data(Qt.ItemDataRole.UserRole) if identity else None
+        if cell is None or item_id is None:
+            return
+        is_text = column == 2
+        dialog = QDialog(self)
+        dialog.setWindowTitle("ویرایش متن بند" if is_text else "ویرایش توضیحات")
+        dialog.resize(560, 300)
+        layout = QVBoxLayout(dialog)
+        editor = QTextEdit()
+        editor.setPlainText(cell.text())
+        layout.addWidget(editor)
+        buttons = QHBoxLayout()
+        save = QPushButton("ذخیره تغییرات")
+        cancel = QPushButton("انصراف")
+        buttons.addWidget(save)
+        buttons.addWidget(cancel)
+        layout.addLayout(buttons)
+        cancel.clicked.connect(dialog.reject)
+        def save_text() -> None:
+            values = [self.table.item(row, index).text() for index in range(2, 8)]
+            values[0 if is_text else 5] = editor.toPlainText().strip()
+            try:
+                number_map = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩٫", "01234567890123456789.")
+                score = float(values[1].translate(number_map).replace(",", "."))
+                quality = float(values[2].translate(number_map).replace(",", "."))
+                self.store.update_review_item(int(item_id), values[0], score, quality, values[3], values[4], values[5])
+            except (ValueError, TypeError) as exc:
+                QMessageBox.warning(dialog, "ذخیره ناموفق", str(exc) or "اطلاعات واردشده معتبر نیست.")
+                return
+            self.refresh_items()
+            dialog.accept()
+        save.clicked.connect(save_text)
+        dialog.exec()
 
 
 class ProgramWorkflowDialog(QWidget):
@@ -1039,35 +1235,24 @@ class ProgramWorkflowDialog(QWidget):
         self.review_date_input = JalaliDateEdit(
             program_record["end_date"] if program_record else ""
         )
+        self.review_date_input.setReadOnly(True)
         target_form.addRow("کد / شماره بازبینه:", self.review_target_code)
-        target_form.addRow("تاریخ بازبینه:", self.review_date_input)
+        target_form.addRow("تاریخ بازبینه (تاریخ پایان برنامه):", self.review_date_input)
         review_layout.addLayout(target_form)
         add_target = QPushButton("ثبت بازبینه")
         add_target.clicked.connect(self.add_review_target)
         review_layout.addWidget(add_target, alignment=Qt.AlignmentFlag.AlignLeft)
-        self.review_target_combo = QComboBox()
-        self.review_target_combo.currentIndexChanged.connect(self.refresh_review_items)
-        review_layout.addWidget(QLabel("بازبینه انتخاب‌شده:"))
-        review_layout.addWidget(self.review_target_combo)
-        self.review_items_table = QTableWidget(0, 8)
-        self.review_items_table.setHorizontalHeaderLabels(
-            ["غیرفعال", "ردیف", "متن بند", "نمره", "کیفیت", "رده خودی", "رده مافوق", "توضیحات"]
+        self.review_targets_table = QTableWidget(0, 4)
+        self.review_targets_table.setHorizontalHeaderLabels(
+            ["ردیف", "کد بازبینه", "تاریخ", "تعداد بندها"]
         )
-        self.review_items_table.horizontalHeader().setStretchLastSection(True)
-        # Prevent the platform's selected-item palette from overriding the
-        # explicit red/white colors of disabled rows.
-        self.review_items_table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
-        self.review_items_table.setAlternatingRowColors(False)
-        self.review_items_table.setItemDelegate(
-            ReviewRowDelegate(self.review_items_table)
-        )
-        self.review_items_table.setEditTriggers(
-            QTableWidget.EditTrigger.DoubleClicked | QTableWidget.EditTrigger.EditKeyPressed
-        )
-        self.review_items_table.setToolTip("متن بند و توضیحات با یک کلیک در پنجره ویرایش باز می‌شوند؛ نمره، کیفیت و رده‌ها با دوبار کلیک در جدول ویرایش می‌شوند.")
-        self.review_items_table.itemChanged.connect(self.on_review_table_item_changed)
-        self.review_items_table.cellClicked.connect(self.edit_review_text_cell)
-        review_layout.addWidget(self.review_items_table)
+        self.review_targets_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.review_targets_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.review_targets_table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self.review_targets_table.horizontalHeader().setStretchLastSection(True)
+        self.review_targets_table.cellDoubleClicked.connect(self.open_review_target)
+        self.review_targets_table.setToolTip("برای بازکردن جدول جزئیات هر بازبینه، روی ردیف آن دوبار کلیک کنید.")
+        review_layout.addWidget(self.review_targets_table)
         review_actions = QHBoxLayout()
         to_final_button = QPushButton("ادامه به مرحله سوم-اجرا")
         to_final_button.setObjectName("primaryActionButton")
@@ -1610,233 +1795,51 @@ class ProgramWorkflowDialog(QWidget):
         self.refresh()
 
     def refresh_review_targets(self) -> None:
-        current_id = self.review_target_combo.currentData()
-        self.review_target_combo.blockSignals(True)
-        self.review_target_combo.clear()
-        for target in self.store.list_review_targets(self.program_id):
-            self.review_target_combo.addItem(
-                f'{target["target_code"]} — {target["review_date"]}', target["id"]
+        targets = self.store.list_review_targets(self.program_id)
+        self.review_targets_table.setRowCount(len(targets))
+        for row_index, target in enumerate(targets):
+            values = (
+                row_index + 1, target["target_code"], target["review_date"],
+                target["item_count"],
             )
-        if current_id is not None:
-            index = self.review_target_combo.findData(current_id)
-            if index >= 0:
-                self.review_target_combo.setCurrentIndex(index)
-        self.review_target_combo.blockSignals(False)
-        self.refresh_review_items()
+            for column, value in enumerate(values):
+                cell = QTableWidgetItem(str(value))
+                cell.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                if column == 1:
+                    cell.setData(Qt.ItemDataRole.UserRole, int(target["id"]))
+                self.review_targets_table.setItem(row_index, column, cell)
 
     def add_review_target(self) -> None:
-        saved_files = self.store.list_source_files(self.program_id, "review")
-        if not saved_files:
-            QMessageBox.warning(
-                self, "فایل بازبینه موجود نیست",
-                "ابتدا فایل Word بازبینه را در صفحه ثبت برنامه انتخاب و ذخیره کنید.",
-            )
-            return
-        source_path = saved_files[-1]["stored_path"]
-        try:
-            imported_items = extract_review_items(source_path)
-        except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, "خواندن فایل بازبینه ناموفق", str(exc))
-            return
-
         try:
             target_id = self.store.add_review_target(
                 self.program_id, self.review_target_code.text(),
                 self.review_date_input.text(),
             )
-            for order, item in enumerate(imported_items, start=1):
-                self.store.add_review_item(
-                    target_id, str(item["item_text"]), float(item["score"]),
-                    float(item["execution_quality"]), str(item["own_rank"]),
-                    str(item["superior_rank"]), str(item["notes"]), order,
-                )
         except (OSError, ValueError) as exc:
             QMessageBox.warning(self, "ثبت بازبینه ناموفق", str(exc))
             return
         self.review_target_code.clear()
         self.refresh_review_targets()
-        self.review_target_combo.setCurrentIndex(
-            self.review_target_combo.findData(target_id)
-        )
+        for row in range(self.review_targets_table.rowCount()):
+            cell = self.review_targets_table.item(row, 1)
+            if cell and cell.data(Qt.ItemDataRole.UserRole) == target_id:
+                self.review_targets_table.selectRow(row)
+                break
         QMessageBox.information(
-            self, "ثبت بازبینه انجام شد",
-            f"کد و تاریخ بازبینه ثبت شد و {len(imported_items)} ردیف از فایل Word به جدول انتقال یافت.",
+            self, "بازبینه ایجاد شد",
+            "بازبینه مستقل ایجاد شد. برای انتخاب فایل Word و ورود بندها، روی ردیف آن دوبار کلیک کنید.",
         )
 
-    def refresh_review_items(self) -> None:
-        target_id = self.review_target_combo.currentData()
-        rows = self.store.list_review_items(target_id) if target_id is not None else []
-        self.review_items_table.blockSignals(True)
-        self.review_items_table.setRowCount(len(rows))
-        for row_index, row in enumerate(rows):
-            enabled = bool(row["enabled"])
-            # Use the table's native checkbox item: compact, aligned, and non-overlapping.
-            checkbox_cell = QTableWidgetItem("")
-            checkbox_cell.setFlags(
-                Qt.ItemFlag.ItemIsEnabled
-                | Qt.ItemFlag.ItemIsSelectable
-                | Qt.ItemFlag.ItemIsUserCheckable
-            )
-            checkbox_cell.setCheckState(
-                Qt.CheckState.Checked if not enabled else Qt.CheckState.Unchecked
-            )
-            checkbox_cell.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            checkbox_cell.setToolTip("تیک بزنید تا این بند غیرفعال شود")
-            self.review_items_table.setItem(row_index, 0, checkbox_cell)
-            values = (
-                row["item_order"], row["item_text"], row["score"],
-                row["execution_quality"], row["own_rank"], row["superior_rank"], row["notes"],
-            )
-            for offset, value in enumerate(values, start=1):
-                cell = QTableWidgetItem(str(value))
-                if offset in (3, 4, 5, 6):
-                    cell.setFlags(cell.flags() | Qt.ItemFlag.ItemIsEditable)
-                if offset == 2:
-                    cell.setData(Qt.ItemDataRole.UserRole, int(row["id"]))
-                self.review_items_table.setItem(row_index, offset, cell)
-            self._apply_review_row_state(row_index, enabled)
-        self.review_items_table.blockSignals(False)
-
-    def _apply_review_row_state(self, row_index: int, enabled: bool) -> None:
-        """Set a dedicated model role consumed by ReviewRowDelegate."""
-        if row_index < 0 or row_index >= self.review_items_table.rowCount():
+    def open_review_target(self, row: int, _column: int = 0) -> None:
+        cell = self.review_targets_table.item(row, 1)
+        target_id = cell.data(Qt.ItemDataRole.UserRole) if cell else None
+        if target_id is None:
             return
-
-        # A checked checkbox means disabled. The delegate paints all cells
-        # itself: saturated red background and white text, independent of QSS.
-        disabled = not enabled
-        for column in range(self.review_items_table.columnCount()):
-            cell = self.review_items_table.item(row_index, column)
-            if cell is not None:
-                cell.setData(ReviewRowDelegate.DISABLED_ROW_ROLE, disabled)
-
-        self.review_items_table.clearSelection()
-        self.review_items_table.setRowHeight(row_index, 36)
-        self.review_items_table.viewport().update()
-
-    def on_review_disable_toggled(self, item_id: int, row_index: int, checked: bool) -> None:
-        """Persist checkbox state and immediately recolor the complete review row."""
-        enabled = not checked
-        try:
-            self.store.set_review_item_enabled(item_id, enabled)
-        except ValueError as exc:
-            QMessageBox.warning(self, "تغییر وضعیت بند ناموفق", str(exc))
-            self.refresh_review_items()
-            return
-        self._apply_review_row_state(row_index, enabled)
-
-    def on_review_table_item_changed(self, item: QTableWidgetItem) -> None:
-
-        identity_cell = self.review_items_table.item(item.row(), 2)
-        item_id = identity_cell.data(Qt.ItemDataRole.UserRole) if identity_cell else None
-        if item_id is None:
-            return
-        if item.column() == 0:
-            enabled = item.checkState() != Qt.CheckState.Checked
-            try:
-                self.store.set_review_item_enabled(int(item_id), enabled)
-            except ValueError as exc:
-                QMessageBox.warning(self, "تغییر وضعیت بند ناموفق", str(exc))
-                self.refresh_review_items()
-                return
-            self._apply_review_row_state(item.row(), enabled)
-            return
-        # ستون شماره ردیف فقط نمایشی است؛ سایر ستون‌های محتوایی مستقیم ذخیره می‌شوند.
-        if item.column() not in (2, 3, 4, 5, 6, 7):
-            return
-        row_values = [
-            self.review_items_table.item(item.row(), column).text()
-            for column in range(2, 8)
-        ]
-        try:
-            number_map = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩٫", "01234567890123456789.")
-            score = float(row_values[1].translate(number_map).replace(",", "."))
-            quality = float(row_values[2].translate(number_map).replace(",", "."))
-            self.store.update_review_item(
-                int(item_id), row_values[0], score, quality,
-                row_values[3], row_values[4], row_values[5],
-            )
-        except (ValueError, TypeError) as exc:
-            QMessageBox.warning(
-                self, "ویرایش بند ناموفق",
-                str(exc) or "نمره و کیفیت باید عدد معتبر باشند.",
-            )
-            self.refresh_review_items()
-
-    def edit_review_text_cell(self, row: int, column: int) -> None:
-        if column not in (2, 7):
-            return
-        cell = self.review_items_table.item(row, column)
-        identity_cell = self.review_items_table.item(row, 2)
-        item_id = identity_cell.data(Qt.ItemDataRole.UserRole) if identity_cell else None
-        if cell is None or item_id is None:
-            return
-
-        is_item_text = column == 2
-        dialog = QDialog(self)
-        dialog.setWindowTitle("ویرایش متن بند" if is_item_text else "ویرایش توضیحات")
-        dialog.resize(560, 300)
-        layout = QVBoxLayout(dialog)
-        editor = QTextEdit()
-        editor.setPlainText(cell.text())
-        layout.addWidget(editor)
-
-        buttons = QHBoxLayout()
-        save_button = QPushButton("ذخیره تغییرات")
-        save_button.setObjectName("primaryActionButton")
-        cancel_button = QPushButton("انصراف")
-        buttons.addWidget(save_button)
-        buttons.addWidget(cancel_button)
-        layout.addLayout(buttons)
-        cancel_button.clicked.connect(dialog.reject)
-
-        def save_text() -> None:
-            values = [
-                self.review_items_table.item(row, index).text()
-                for index in range(2, 8)
-            ]
-            values[0 if is_item_text else 5] = editor.toPlainText().strip()
-            try:
-                number_map = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩٫", "01234567890123456789.")
-                score = float(values[1].translate(number_map).replace(",", "."))
-                quality = float(values[2].translate(number_map).replace(",", "."))
-                self.store.update_review_item(
-                    int(item_id), values[0], score, quality,
-                    values[3], values[4], values[5],
-                )
-            except (ValueError, TypeError) as exc:
-                QMessageBox.warning(
-                    dialog, "ذخیره ناموفق",
-                    str(exc) or "اطلاعات واردشده معتبر نیست.",
-                )
-                return
-            self.refresh_review_items()
-            dialog.accept()
-
-        save_button.clicked.connect(save_text)
+        dialog = ReviewTargetDialog(self.store, int(target_id), self)
+        decorate_window(dialog)
         dialog.exec()
-
-    def selected_review_item_id(self) -> int | None:
-        row = self.review_items_table.currentRow()
-        if row < 0:
-            QMessageBox.information(self, "انتخاب بند", "ابتدا یک بند بازبینه را انتخاب کنید.")
-            return None
-        item = self.review_items_table.item(row, 2)
-        return int(item.data(Qt.ItemDataRole.UserRole)) if item else None
-
-    def delete_review_item(self) -> None:
-        item_id = self.selected_review_item_id()
-        if item_id is None:
-            return
-        answer = QMessageBox.question(
-            self, "تأیید حذف بند",
-            "بند انتخاب‌شده از پرونده محلی حذف شود؟",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
-        )
-        if answer == QMessageBox.StandardButton.Yes:
-            self.store.delete_review_item(item_id)
-            self.refresh_review_items()
+        self.refresh_review_targets()
+        self._refresh_submission_overview()
 
     def import_agreements_from_docx(self) -> None:
         saved_files = self.store.list_source_files(self.program_id, "agreement")
