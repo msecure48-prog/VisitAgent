@@ -128,37 +128,29 @@ class RightAlignedItemDelegate(QStyledItemDelegate):
 class WorkflowTabBar(QTabBar):
     """Keep every tab exactly as tall as the permanent 'ثبت برنامه' tab."""
 
-    def tabSizeHint(self, index: int) -> QSize:
-        size = super().tabSizeHint(index)
-        # Tab zero is the permanent registration tab. Use its measured height
-        # as the single source of truth for every dynamically added stage tab.
-        if self.count() > 0 and index != 0:
-            reference_height = super().tabSizeHint(0).height()
-            return QSize(size.width(), reference_height)
-        return size
-
     def paintEvent(self, event) -> None:
         painter = QStylePainter(self)
         for index in range(self.count()):
             option = QStyleOptionTab()
             self.initStyleOption(option, index)
+            # Always let Qt paint the complete tab first (text, shape and
+            # close-button layout). Only workflow tabs receive the yellow skin.
+            painter.drawControl(QStyle.ControlElement.CE_TabBarTab, option)
             if self.tabData(index) == "workflow-stage":
                 selected = index == self.currentIndex()
                 rect = option.rect.adjusted(1, 1, -1, -1)
                 painter.save()
                 painter.setPen(QColor("#D97706" if selected else "#EAB308"))
                 painter.setBrush(QColor("#FACC15" if selected else "#FDE68A"))
-                painter.setFont(option.font)
-                painter.drawRoundedRect(rect, 10, 10)
+                painter.drawRoundedRect(rect, 9, 9)
                 painter.setPen(QColor("#713F12"))
+                painter.setFont(option.font)
                 painter.drawText(
                     rect.adjusted(9, 0, -9, 0),
                     Qt.AlignmentFlag.AlignCenter,
                     self.tabText(index),
                 )
                 painter.restore()
-            else:
-                painter.drawControl(QStyle.ControlElement.CE_TabBarTab, option)
 
 
 class JalaliDateEdit(QLineEdit):
