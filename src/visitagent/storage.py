@@ -504,6 +504,72 @@ class LocalStore:
                 (program_id,),
             ).fetchone()
 
+    def clear_workflow_stage_data(self, program_id: int, stage_key: str) -> None:
+        """Delete only the locally entered data owned by one workflow tab."""
+        allowed_stages = {"stage_one", "stage_two", "stage_three"}
+        if stage_key not in allowed_stages:
+            raise ValueError(f"Unknown workflow stage: {stage_key}")
+
+        with self.connect() as connection:
+            exists = connection.execute(
+                "SELECT 1 FROM programs WHERE id = ?", (program_id,)
+            ).fetchone()
+            if exists is None:
+                raise ValueError("Program was not found.")
+
+            if stage_key == "stage_one":
+                connection.execute(
+                    "DELETE FROM organization_details WHERE program_id = ?",
+                    (program_id,),
+                )
+                connection.execute(
+                    "DELETE FROM personnel WHERE program_id = ? AND role = 'group'",
+                    (program_id,),
+                )
+                connection.execute(
+                    "DELETE FROM personnel_actions WHERE program_id = ?",
+                    (program_id,),
+                )
+                connection.execute(
+                    "DELETE FROM agreements WHERE program_id = ?",
+                    (program_id,),
+                )
+                reset_keys = (
+                    "organization", "group", "agreements",
+                    "commendations", "discipline",
+                )
+            elif stage_key == "stage_two":
+                connection.execute(
+                    """DELETE FROM review_targets WHERE program_id = ?""",
+                    (program_id,),
+                )
+                reset_keys = ("review",)
+            else:
+                # The final-stage progress display is transient UI state. It is
+                # reset by the controller without touching data from earlier tabs.
+                reset_keys = ()
+
+            for key in reset_keys:
+                details = (
+                    "__VISITAGENT_STAGE_CLEARED__"
+                    if stage_key == "stage_one" and key == "agreements"
+                    else ""
+                )
+                connection.execute(
+                    """UPDATE step_runs
+                       SET status = 'pending', details = ?,
+                           updated_at = CURRENT_TIMESTAMP
+                       WHERE program_id = ? AND step_key = ?""",
+                    (details, program_id, key),
+                )
+
+            if reset_keys:
+                connection.execute(
+                    """UPDATE programs SET current_step = ?, updated_at = CURRENT_TIMESTAMP
+                       WHERE id = ?""",
+                    (reset_keys[0], program_id),
+                )
+
     def add_review_target(
         self, program_id: int, target_code: str, review_date: str
     ) -> int:
