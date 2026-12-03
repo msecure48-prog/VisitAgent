@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QCalendar, QDate, QLocale, QRegularExpression, Qt
-from PySide6.QtGui import QAction, QTextCharFormat, QColor, QRegularExpressionValidator
+from PySide6.QtGui import QAction, QTextCharFormat, QColor, QRegularExpressionValidator, QPalette
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -35,7 +35,6 @@ from PySide6.QtWidgets import (
     QTabBar,
     QStylePainter,
     QStyleOptionTab,
-    QPalette,
     QStyle,
     QTableWidget,
     QTableWidgetItem,
