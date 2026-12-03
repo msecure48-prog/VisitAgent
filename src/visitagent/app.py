@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -46,7 +47,6 @@ from PySide6.QtWidgets import (
 )
 
 from visitagent.file_types import REPORT_FILE_EXTENSIONS
-from visitagent.demo_data import create_demo_program
 from visitagent.report_files import copy_report_file, sha256_file
 from visitagent.storage import LocalStore, WORKFLOW_STEPS
 from visitagent.document_reader import extract_agreement_descriptions, extract_review_items
@@ -483,21 +483,25 @@ class MainWindow(QMainWindow):
         )
         self.program_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.program_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.program_table.setSelectionMode(QTableWidget.SelectionMode.ExtendedSelection)
         self.program_table.setAlternatingRowColors(True)
         self.program_table.horizontalHeader().setStretchLastSection(True)
         refresh_button = QPushButton("بروزرسانی فهرست")
         refresh_button.clicked.connect(self.refresh_programs)
         open_button = QPushButton("بازکردن پرونده و ادامه مراحل")
         open_button.clicked.connect(self.open_selected_program)
-        demo_button = QPushButton("ساخت پرونده نمونه آزمایشی")
-        demo_button.setObjectName("secondaryActionButton")
-        demo_button.setToolTip("ایجاد اطلاعات ساختگی برای آزمایش همه بخش‌ها؛ بدون اتصال به اداره")
-        demo_button.clicked.connect(self.create_demo_record)
+        select_all_button = QPushButton("انتخاب همه")
+        select_all_button.setObjectName("secondaryActionButton")
+        select_all_button.clicked.connect(self.program_table.selectAll)
+        delete_button = QPushButton("حذف موارد انتخاب‌شده")
+        delete_button.setObjectName("dangerActionButton")
+        delete_button.clicked.connect(self.delete_selected_programs)
         self.program_table.cellDoubleClicked.connect(lambda _row, _column: self.open_selected_program())
         actions = QHBoxLayout()
         actions.addWidget(open_button)
+        actions.addWidget(select_all_button)
+        actions.addWidget(delete_button)
         actions.addWidget(refresh_button)
-        actions.addWidget(demo_button)
         actions.addStretch(1)
         layout = QVBoxLayout()
         layout.addWidget(self.program_table)
@@ -861,29 +865,6 @@ class MainWindow(QMainWindow):
             return
         self._start_program_workflow(program["id"], open_all_stages=True)
 
-    def create_demo_record(self) -> None:
-        """Create a synthetic record so every section can be explored offline."""
-        try:
-            program_id = create_demo_program(self.store)
-        except (OSError, ValueError) as exc:
-            QMessageBox.critical(
-                self, "ساخت پرونده آزمایشی ناموفق بود",
-                f"پرونده نمونه ساخته نشد.\\n{exc}",
-            )
-            return
-        self.refresh_programs()
-        QMessageBox.information(
-            self, "پرونده آزمایشی آماده است",
-            "پرونده DEMO-1405-001 با اطلاعات ساختگی ساخته شد.\\n"
-            "از فهرست آن را باز کنید و همه بخش‌ها را آزمایش کنید.\\n"
-            "هیچ اطلاعاتی به سامانه اداره ارسال نشده است.",
-        )
-        for row in range(self.program_table.rowCount()):
-            item = self.program_table.item(row, 0)
-            if item and item.text() == "DEMO-1405-001":
-                self.program_table.selectRow(row)
-                break
-
     def refresh_programs(self) -> None:
         rows = self.store.list_programs()
         self.program_table.setRowCount(len(rows))
@@ -895,8 +876,82 @@ class MainWindow(QMainWindow):
             for column, value in enumerate(values):
                 item = QTableWidgetItem(str(value or ""))
                 item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                if column == 0:
+                    item.setData(Qt.ItemDataRole.UserRole, int(row["id"]))
                 self.program_table.setItem(row_index, column, item)
 
+    def delete_selected_programs(self) -> None:
+        """Delete selected local program records after an explicit confirmation."""
+        selected_rows = sorted({
+            index.row() for index in self.program_table.selectionModel().selectedRows()
+        })
+        if not selected_rows:
+            QMessageBox.information(
+                self, "انتخاب پرونده",
+                "ابتدا یک یا چند پرونده را انتخاب کنید. برای انتخاب همه از دکمه «انتخاب همه» استفاده کنید.",
+            )
+            return
+
+        selected = []
+        for row_index in selected_rows:
+            item = self.program_table.item(row_index, 0)
+            if item is None:
+                continue
+            program_id = item.data(Qt.ItemDataRole.UserRole)
+            if program_id is not None:
+                selected.append((int(program_id), item.text()))
+        if not selected:
+            return
+
+        preview = "\\n".join(f"• {code}" for _program_id, code in selected[:12])
+        if len(selected) > 12:
+            preview += f"\\nو {len(selected) - 12} پرونده دیگر"
+        answer = QMessageBox.question(
+            self, "تأیید حذف پرونده‌ها",
+            f"تعداد {len(selected)} پرونده برای همیشه از برنامه و حافظه محلی حذف می‌شود.\\n"
+            f"{preview}\\n\\nآیا مطمئن هستید؟",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+
+        active_controller = getattr(self, "workflow_page", None)
+        active_id = getattr(active_controller, "program_id", None)
+        if active_id is not None and any(pid == int(active_id) for pid, _ in selected):
+            self._close_active_workflow()
+
+        failed = []
+        for program_id, code in selected:
+            try:
+                if not self.store.delete_program(program_id):
+                    failed.append(f"{code}: پرونده در پایگاه داده پیدا نشد")
+                    continue
+                program_folder = (
+                    self.store.database_path.parent / "Programs" / str(program_id)
+                ).resolve()
+                programs_root = (
+                    self.store.database_path.parent / "Programs"
+                ).resolve()
+                if program_folder.is_relative_to(programs_root) and program_folder.is_dir():
+                    shutil.rmtree(program_folder)
+            except OSError as exc:
+                failed.append(f"{code}: {exc}")
+            except Exception as exc:
+                failed.append(f"{code}: {type(exc).__name__}: {exc}")
+
+        self.refresh_programs()
+        if failed:
+            QMessageBox.warning(
+                self, "حذف ناقص",
+                "برخی پرونده‌ها حذف نشدند یا پاک‌سازی پوشه آن‌ها کامل نشد:\\n"
+                + "\\n".join(failed),
+            )
+        else:
+            QMessageBox.information(
+                self, "حذف انجام شد",
+                f"{len(selected)} پرونده از فهرست و پایگاه داده محلی حذف شد.",
+            )
 
 
 
