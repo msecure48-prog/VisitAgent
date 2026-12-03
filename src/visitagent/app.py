@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
     QInputDialog,
     QMessageBox,
     QPushButton,
+    QSizePolicy,
     QTabWidget,
     QStyle,
     QTableWidget,
