@@ -746,8 +746,9 @@ class ProgramWorkflowDialog(QWidget):
         self.review_items_table.setEditTriggers(
             QTableWidget.EditTrigger.DoubleClicked | QTableWidget.EditTrigger.EditKeyPressed
         )
-        self.review_items_table.setToolTip("برای ویرایش مستقیم، روی متن بند، نمره، کیفیت، رده‌ها یا توضیحات دوبار کلیک کنید.")
+        self.review_items_table.setToolTip("متن بند و توضیحات با یک کلیک در پنجره ویرایش باز می‌شوند؛ نمره، کیفیت و رده‌ها با دوبار کلیک در جدول ویرایش می‌شوند.")
         self.review_items_table.itemChanged.connect(self.on_review_table_item_changed)
+        self.review_items_table.cellClicked.connect(self.edit_review_text_cell)
         review_layout.addWidget(self.review_items_table)
         review_actions = QHBoxLayout()
         delete_review_item = QPushButton("حذف بند انتخاب‌شده")
@@ -1198,7 +1199,7 @@ class ProgramWorkflowDialog(QWidget):
             )
             for offset, value in enumerate(values, start=1):
                 cell = QTableWidgetItem(str(value))
-                if offset >= 2:
+                if offset in (3, 4, 5, 6):
                     cell.setFlags(cell.flags() | Qt.ItemFlag.ItemIsEditable)
                 if offset == 2:
                     cell.setData(Qt.ItemDataRole.UserRole, int(row["id"]))
@@ -1256,6 +1257,59 @@ class ProgramWorkflowDialog(QWidget):
                 str(exc) or "نمره و کیفیت باید عدد معتبر باشند.",
             )
             self.refresh_review_items()
+
+    def edit_review_text_cell(self, row: int, column: int) -> None:
+        if column not in (2, 7):
+            return
+        cell = self.review_items_table.item(row, column)
+        identity_cell = self.review_items_table.item(row, 2)
+        item_id = identity_cell.data(Qt.ItemDataRole.UserRole) if identity_cell else None
+        if cell is None or item_id is None:
+            return
+
+        is_item_text = column == 2
+        dialog = QDialog(self)
+        dialog.setWindowTitle("ویرایش متن بند" if is_item_text else "ویرایش توضیحات")
+        dialog.resize(560, 300)
+        layout = QVBoxLayout(dialog)
+        editor = QTextEdit()
+        editor.setPlainText(cell.text())
+        layout.addWidget(editor)
+
+        buttons = QHBoxLayout()
+        save_button = QPushButton("ذخیره تغییرات")
+        save_button.setObjectName("primaryActionButton")
+        cancel_button = QPushButton("انصراف")
+        buttons.addWidget(save_button)
+        buttons.addWidget(cancel_button)
+        layout.addLayout(buttons)
+        cancel_button.clicked.connect(dialog.reject)
+
+        def save_text() -> None:
+            values = [
+                self.review_items_table.item(row, index).text()
+                for index in range(2, 8)
+            ]
+            values[0 if is_item_text else 5] = editor.toPlainText().strip()
+            try:
+                number_map = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩٫", "01234567890123456789.")
+                score = float(values[1].translate(number_map).replace(",", "."))
+                quality = float(values[2].translate(number_map).replace(",", "."))
+                self.store.update_review_item(
+                    int(item_id), values[0], score, quality,
+                    values[3], values[4], values[5],
+                )
+            except (ValueError, TypeError) as exc:
+                QMessageBox.warning(
+                    dialog, "ذخیره ناموفق",
+                    str(exc) or "اطلاعات واردشده معتبر نیست.",
+                )
+                return
+            self.refresh_review_items()
+            dialog.accept()
+
+        save_button.clicked.connect(save_text)
+        dialog.exec()
 
     def selected_review_item_id(self) -> int | None:
         row = self.review_items_table.currentRow()
