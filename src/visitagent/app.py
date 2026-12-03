@@ -493,17 +493,15 @@ class MainWindow(QMainWindow):
             decorate_window(controller)
             self.workflow_page = controller
             self.workflow_stage_pages = []
-            stage_specs = [(controller.stage_two_page, "مرحله دوم | اطلاعات برنامه")]
-            if controller.review_stage_page is not None:
-                stage_specs.append((controller.review_stage_page, "مرحله سوم | بازبینه"))
-            stage_specs.append((controller.status_page, "مرحله نهایی | بررسی و اجرا"))
-            for offset, (stage_page, title) in enumerate(stage_specs, start=1):
-                inner_index = controller.workflow_tabs.indexOf(stage_page)
-                if inner_index >= 0:
-                    controller.workflow_tabs.removeTab(inner_index)
-                stage_page.setParent(None)
-                self.tabs.insertTab(offset, stage_page, title)
-                self.workflow_stage_pages.append(stage_page)
+            # At first, expose only stage two. Later stages remain inside the
+            # controller until the user explicitly presses the relevant Continue button.
+            stage_page = controller.stage_two_page
+            inner_index = controller.workflow_tabs.indexOf(stage_page)
+            if inner_index >= 0:
+                controller.workflow_tabs.removeTab(inner_index)
+            stage_page.setParent(None)
+            self.tabs.insertTab(1, stage_page, "مرحله دوم | اطلاعات برنامه")
+            self.workflow_stage_pages.append(stage_page)
             controller.main_tabs = self.tabs
             self.tabs.setCurrentWidget(controller.stage_two_page)
         except Exception as exc:
@@ -901,6 +899,11 @@ class ProgramWorkflowDialog(QWidget):
             return
 
         if main_tabs.indexOf(page) < 0:
+            # Move the page out of the controller's hidden tab widget only
+            # when its stage is actually requested.
+            inner_index = self.workflow_tabs.indexOf(page)
+            if inner_index >= 0:
+                self.workflow_tabs.removeTab(inner_index)
             stage_two_index = main_tabs.indexOf(self.stage_two_page)
             if stage_two_index < 0:
                 # The entry stage itself was closed; reopen the saved program
