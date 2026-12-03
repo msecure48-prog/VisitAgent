@@ -858,11 +858,15 @@ class ProgramWorkflowDialog(QWidget):
         )
         table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        table.setAlternatingRowColors(True)
+        table.setMinimumHeight(145)
+        table.setMaximumHeight(190)
         table.horizontalHeader().setStretchLastSection(True)
+        table.setColumnWidth(0, 105)
+        table.setColumnWidth(1, 55)
+        table.setColumnWidth(2, 115)
+        table.setWordWrap(True)
         setattr(self, f"{action_type}_table", table)
-        # Keep the backing table for persistence/editing logic, but use the
-        # compact personnel-entry card requested for the workflow screen.
-        table.hide()
         entry_row = QHBoxLayout()
         code_input = QLineEdit()
         code_input.setPlaceholderText("شماره پرسنلی (دقیقاً ۹ رقم)")
@@ -880,8 +884,23 @@ class ProgramWorkflowDialog(QWidget):
         entry_row.addWidget(code_input, 1)
         entry_row.addWidget(add_button)
         layout.addLayout(entry_row)
+        layout.addWidget(QLabel("سوابق ثبت‌شده (امکان افزودن چند نفر):"))
+        layout.addWidget(table)
+        buttons = QHBoxLayout()
+        edit_button = QPushButton("ویرایش مورد انتخاب‌شده")
+        edit_button.clicked.connect(
+            lambda _checked=False, kind=action_type: self.edit_personnel_action(kind)
+        )
+        delete_button = QPushButton("حذف مورد انتخاب‌شده")
+        delete_button.clicked.connect(
+            lambda _checked=False, kind=action_type: self.delete_personnel_action(kind)
+        )
+        buttons.addWidget(edit_button)
+        buttons.addWidget(delete_button)
+        buttons.addStretch(1)
+        layout.addLayout(buttons)
         box.setLayout(layout)
-        box.setMaximumWidth(420)
+        box.setMaximumWidth(650)
         return box
 
     def refresh_personnel_actions(self) -> None:
