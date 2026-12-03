@@ -402,7 +402,7 @@ class MainWindow(QMainWindow):
         self.source_file_buttons: dict[str, QPushButton] = {}
         source_file_specs = [
             ("agreement", "انتخاب فایل توافقات"),
-            ("report", "انتخاب فایل گزارش نهایی"),
+            ("report", "انتخاب فایل گزارش نهایی *"),
         ]
         for key, title in source_file_specs:
             row = QWidget()
@@ -511,6 +511,15 @@ class MainWindow(QMainWindow):
 
     def save_program(self) -> None:
         if self.pending_source_program_id is not None:
+            already_saved_report = self.store.list_source_files(
+                self.pending_source_program_id, "report"
+            )
+            if self.pending_source_files.get("report") is None and not already_saved_report:
+                QMessageBox.warning(
+                    self, "گزارش نهایی اجباری است",
+                    "برای ادامه، فایل گزارش نهایی را انتخاب کنید.",
+                )
+                return
             failures = self._store_initial_source_files(self.pending_source_program_id)
             if failures:
                 QMessageBox.warning(
@@ -542,6 +551,11 @@ class MainWindow(QMainWindow):
             "یگان بازدیدشونده": visited,
             "تاریخ شروع": start_date,
             "تاریخ پایان": end_date,
+            "نوع برنامه": program_type,
+            "گزارش نهایی": (
+                str(self.pending_source_files["report"])
+                if self.pending_source_files.get("report") is not None else ""
+            ),
         }
         missing = [label for label, value in required.items() if not value]
         if missing:
