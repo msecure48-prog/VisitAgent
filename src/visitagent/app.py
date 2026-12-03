@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QCalendar, QDate, QLocale, QRegularExpression, Qt
-from PySide6.QtGui import QAction, QTextCharFormat, QColor, QBrush, QPalette, QRegularExpressionValidator
+from PySide6.QtGui import QAction, QTextCharFormat, QColor, QBrush, QPalette, QPainter, QRegularExpressionValidator
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -126,29 +126,55 @@ class RightAlignedItemDelegate(QStyledItemDelegate):
 
 
 class WorkflowTabBar(QTabBar):
-    """Keep every tab exactly as tall as the permanent 'ثبت برنامه' tab."""
+    """Paint workflow-stage tabs in yellow without changing native tab geometry."""
 
     def paintEvent(self, event) -> None:
-        painter = QStylePainter(self)
+        # Let Qt lay out and paint every tab first. We then overlay only the
+        # workflow tabs, so the built-in tab sizing and close-button widgets
+        # remain intact.
+        super().paintEvent(event)
+
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setFont(self.font())
+
         for index in range(self.count()):
-            option = QStyleOptionTab()
-            self.initStyleOption(option, index)
-            if self.tabData(index) == "workflow-stage":
-                selected = index == self.currentIndex()
-                rect = option.rect.adjusted(1, 1, -1, -1)
-                painter.save()
-                painter.setPen(QColor("#D97706" if selected else "#EAB308"))
-                painter.setBrush(QColor("#FACC15" if selected else "#FDE68A"))
-                painter.drawRoundedRect(rect, 9, 9)
-                painter.setPen(QColor("#713F12"))
-                painter.drawText(
-                    rect.adjusted(9, 0, -9, 0),
-                    Qt.AlignmentFlag.AlignCenter,
-                    self.tabText(index),
-                )
-                painter.restore()
-            else:
-                painter.drawControl(QStyle.ControlElement.CE_TabBarTab, option)
+            title = self.tabText(index).strip()
+            if not title.startswith("مرحله"):
+                continue
+
+            rect = self.tabRect(index).adjusted(1, 1, -1, -1)
+            if not rect.isValid():
+                continue
+
+            selected = index == self.currentIndex()
+            background = QColor("#FACC15" if selected else "#FDE68A")
+            border = QColor("#D97706" if selected else "#EAB308")
+
+            painter.save()
+            painter.setPen(border)
+            painter.setBrush(background)
+            painter.drawRoundedRect(rect, 9, 9)
+
+            # Keep the text clear of the separate × button on workflow tabs.
+            text_rect = rect.adjusted(9, 0, -9, 0)
+            close_button = self.tabButton(index, QTabBar.ButtonPosition.RightSide)
+            if close_button is not None and close_button.isVisible():
+                close_rect = close_button.geometry()
+                if close_rect.center().x() >= rect.center().x():
+                    text_rect.setRight(min(text_rect.right(), close_rect.left() - 4))
+                else:
+                    text_rect.setLeft(max(text_rect.left(), close_rect.right() + 4))
+
+            painter.setPen(QColor("#713F12"))
+            painter.drawText(
+                text_rect,
+                Qt.AlignmentFlag.AlignCenter,
+                title,
+            )
+            painter.restore()
+
+        painter.end()
 
 
 class JalaliDateEdit(QLineEdit):
