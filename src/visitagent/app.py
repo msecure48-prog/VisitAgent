@@ -984,20 +984,6 @@ class ReviewTargetDialog(QDialog):
         self.resize(1120, 650)
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         root = QVBoxLayout(self)
-        source_row = QHBoxLayout()
-        self.source_label = QLabel(
-            Path(self.target["source_path"]).name if self.target["source_path"] else "فایل Word انتخاب نشده است"
-        )
-        self.source_label.setWordWrap(True)
-        choose = QPushButton("انتخاب فایل Word")
-        choose.clicked.connect(self.choose_source)
-        source_row.addWidget(self.source_label, 1)
-        source_row.addWidget(choose)
-        import_button = QPushButton("خواندن و افزودن بندها از Word")
-        import_button.clicked.connect(self.import_source)
-        source_row.addWidget(import_button)
-        root.addLayout(source_row)
-
         self.table = QTableWidget(0, 8)
         self.table.setHorizontalHeaderLabels(
             ["غیرفعال", "ردیف", "متن بند", "نمره", "کیفیت", "رده خودی", "رده مافوق", "توضیحات"]
