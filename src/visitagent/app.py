@@ -1376,7 +1376,7 @@ class ProgramWorkflowDialog(QWidget):
             ("تعداد کد فعالیت‌ها", "#EDE9FE", "#5B21B6", "#C4B5FD"),
         ]
         for title, background, foreground, border in summary_boxes:
-            box = QLabel(f"{title}\\n۰")
+            box = QLabel(f"{title}\n۰")
             box.setAlignment(Qt.AlignmentFlag.AlignCenter)
             box.setWordWrap(True)
             box.setFixedSize(91, 48)
@@ -1388,7 +1388,7 @@ class ProgramWorkflowDialog(QWidget):
             )
             review_actions.addWidget(box)
 
-        average_score_label = QLabel("نمره میانگین\\n۱۰۰")
+        average_score_label = QLabel("نمره میانگین\n۱۰۰")
         average_score_label.setObjectName("averageScoreLabel")
         average_score_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         average_score_label.setWordWrap(True)
