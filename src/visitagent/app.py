@@ -709,29 +709,6 @@ class ProgramWorkflowDialog(QWidget):
             "۶. تنبیهات", "discipline", 116
         )
 
-        self.report_box = QGroupBox("۷. گزارش")
-        report_layout = QVBoxLayout()
-        report_hint = QLabel(
-            "فایل‌های گزارش از صفحه اول برنامه دریافت و در پرونده محلی نگهداری می‌شوند. در این بخش فقط فایل‌ها برای بارگذاری در سامانه آماده‌اند؛ محتوای آن‌ها خوانده یا استخراج نمی‌شود."
-        )
-        report_hint.setWordWrap(True)
-        report_layout.addWidget(report_hint)
-        self.report_table = QTableWidget(0, 3)
-        self.report_table.setHorizontalHeaderLabels(
-            ["نام فایل", "نوع", "مسیر ذخیره‌شده"]
-        )
-        self.report_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self.report_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.report_table.horizontalHeader().setStretchLastSection(True)
-        report_layout.addWidget(self.report_table)
-        report_actions = QHBoxLayout()
-        delete_report = QPushButton("حذف فایل انتخاب‌شده از پرونده محلی")
-        delete_report.clicked.connect(self.delete_report_file)
-        report_actions.addWidget(delete_report)
-        report_actions.addStretch(1)
-        report_layout.addLayout(report_actions)
-        self.report_box.setLayout(report_layout)
-
         self.personnel_box = QGroupBox("۲. گروه")
         personnel_layout = QVBoxLayout()
         self.personnel_table = QTableWidget(0, 1)
@@ -766,7 +743,6 @@ class ProgramWorkflowDialog(QWidget):
         layout.addWidget(self.agreements_box)
         layout.addWidget(self.commendations_box)
         layout.addWidget(self.discipline_box)
-        layout.addWidget(self.report_box)
         form = QFormLayout()
         form.addRow("وضعیت جدید:", self.status_input)
         form.addRow("شرح / نتیجه:", self.detail_input)
@@ -804,7 +780,6 @@ class ProgramWorkflowDialog(QWidget):
             "agreements": self.agreements_box,
             "commendations": self.commendations_box,
             "discipline": self.discipline_box,
-            "report": self.report_box,
         }
         for key, widget in boxes.items():
             enabled = self.step_preferences.get(key, True)
@@ -1311,8 +1286,7 @@ class ProgramWorkflowDialog(QWidget):
         records = self.store.list_source_files(self.program_id, "report")
         record = next((entry for entry in records if entry["id"] == file_id), None)
         if record is None:
-            self.refresh_report_files()
-            return
+                return
         answer = QMessageBox.question(
             self, "تأیید حذف", "فایل گزارش از پرونده محلی حذف شود؟",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
