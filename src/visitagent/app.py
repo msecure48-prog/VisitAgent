@@ -667,11 +667,6 @@ class MainWindow(QMainWindow):
 class ProgramWorkflowDialog(QWidget):
     """Local program file with resumable step status and group personnel."""
 
-    STATUS_LABELS = {
-        "pending": "در انتظار", "in_progress": "در حال انجام",
-        "completed": "تکمیل‌شده", "failed": "خطادار", "skipped": "نیاز نیست",
-    }
-
     def __init__(self, store: LocalStore, program_id: int, parent=None) -> None:
         super().__init__(parent)
         self.store = store
@@ -679,29 +674,8 @@ class ProgramWorkflowDialog(QWidget):
         self.step_preferences = self.store.get_step_preferences(self.program_id)
         self.status_page = QWidget()
         status_layout = QVBoxLayout(self.status_page)
-        status_layout.addWidget(QLabel("مرحله نهایی: وضعیت همه بخش‌های پرونده را بررسی کنید. پس از تأیید، ایجنت برای اجرای ثبت در سامانه اداره آماده خواهد شد."))
-        self.step_table = QTableWidget(0, 3)
-        self.step_table.setHorizontalHeaderLabels(["مرحله", "وضعیت", "شرح / نتیجه"])
-        self.step_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self.step_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.step_table.horizontalHeader().setStretchLastSection(True)
-        status_layout.addWidget(self.step_table)
-        self.status_input = QComboBox()
-        for label, value in [
-            ("در انتظار", "pending"), ("در حال انجام", "in_progress"),
-            ("تکمیل‌شده", "completed"), ("خطادار", "failed"), ("نیاز نیست", "skipped"),
-        ]:
-            self.status_input.addItem(label, value)
-        self.detail_input = QLineEdit()
-        self.detail_input.setPlaceholderText("یادداشت یا نتیجه این مرحله")
-        status_form = QFormLayout()
-        status_form.addRow("وضعیت جدید:", self.status_input)
-        status_form.addRow("شرح / نتیجه:", self.detail_input)
-        status_layout.addLayout(status_form)
-        save_step = QPushButton("ذخیره وضعیت مرحله انتخاب‌شده")
-        save_step.clicked.connect(self.save_step)
-        status_layout.addWidget(save_step, alignment=Qt.AlignmentFlag.AlignLeft)
-        run_agent = QPushButton("تأیید نهایی و ارسال به سامانه اداره")
+        status_layout.setContentsMargins(24, 24, 24, 24)
+        run_agent = QPushButton("تایید نهایی و ارسال به سامانه")
         run_agent.setObjectName("primaryActionButton")
         run_agent.clicked.connect(self.run_agent)
         status_layout.addWidget(run_agent, alignment=Qt.AlignmentFlag.AlignLeft)
@@ -1710,29 +1684,6 @@ class ProgramWorkflowDialog(QWidget):
 
     def refresh(self) -> None:
         self._sync_saved_step_progress()
-        names = dict(WORKFLOW_STEPS)
-        steps = self.store.list_steps(self.program_id)
-        self.step_table.setRowCount(len(steps))
-        for index, step in enumerate(steps):
-            values = (
-                names.get(step["step_key"], step["step_key"]),
-                self.STATUS_LABELS.get(step["status"], step["status"]),
-                step["details"],
-            )
-            for column, value in enumerate(values):
-                item = QTableWidgetItem(str(value or ""))
-                if column == 0:
-                    item.setData(Qt.ItemDataRole.UserRole, step["step_key"])
-                # Color only the description/result text according to why the
-                # workflow step has its current state.
-                if column == 2:
-                    if not self.step_preferences.get(step["step_key"], True):
-                        item.setForeground(QColor("#7B2CBF"))  # disabled by user
-                    elif step["status"] == "failed":
-                        item.setForeground(QColor("#D32F2F"))  # system/error state
-                    elif step["status"] == "completed":
-                        item.setForeground(QColor("#16803C"))  # completed
-                self.step_table.setItem(index, column, item)
         self.refresh_review_targets()
         self.refresh_agreements()
         self.refresh_personnel_actions()
@@ -1742,29 +1693,6 @@ class ProgramWorkflowDialog(QWidget):
             self.group_members_table.setItem(
                 row_index, 0, QTableWidgetItem(str(personnel_code))
             )
-
-    def save_step(self) -> None:
-        row = self.step_table.currentRow()
-        if row < 0:
-            QMessageBox.information(self, "انتخاب مرحله", "ابتدا یک مرحله را انتخاب کنید.")
-            return
-        key_item = self.step_table.item(row, 0)
-        if key_item is None:
-            return
-        step_key = key_item.data(Qt.ItemDataRole.UserRole)
-        if not self.step_preferences.get(step_key, True):
-            QMessageBox.information(self, "مرحله غیرفعال", "این بخش در صفحه اول برای این برنامه غیرفعال شده است و ایجنت آن را ثبت نمی‌کند.")
-            return
-        try:
-            self.store.update_step(
-                self.program_id, step_key,
-                self.status_input.currentData(), self.detail_input.text().strip(),
-            )
-        except (ValueError, OSError) as exc:
-            QMessageBox.critical(self, "ذخیره ناموفق", str(exc))
-            return
-        self.detail_input.clear()
-        self.refresh()
 
     def add_group_member(self) -> None:
         code = self.group_code_input.text().strip()
