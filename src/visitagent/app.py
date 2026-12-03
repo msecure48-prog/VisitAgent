@@ -1243,8 +1243,6 @@ class ProgramWorkflowDialog(QWidget):
                 Qt.CheckState.Checked if not enabled else Qt.CheckState.Unchecked
             )
             checkbox.setData(Qt.ItemDataRole.UserRole, int(row["id"]))
-            if not enabled:
-                checkbox.setBackground(QColor("#FFF0F1"))
             self.review_items_table.setItem(row_index, 0, checkbox)
             values = (
                 row["item_order"], row["item_text"], row["score"],
@@ -1256,10 +1254,21 @@ class ProgramWorkflowDialog(QWidget):
                     cell.setFlags(cell.flags() | Qt.ItemFlag.ItemIsEditable)
                 if offset == 2:
                     cell.setData(Qt.ItemDataRole.UserRole, int(row["id"]))
-                if not enabled:
-                    cell.setBackground(QColor("#FFF1F2"))
                 self.review_items_table.setItem(row_index, offset, cell)
+            self._apply_review_row_state(row_index, enabled)
         self.review_items_table.blockSignals(False)
+
+    def _apply_review_row_state(self, row_index: int, enabled: bool) -> None:
+        """Apply a clearly visible soft-red disabled state to every cell in a review row."""
+        if row_index < 0 or row_index >= self.review_items_table.rowCount():
+            return
+        row_color = QColor("#FCE4E6") if not enabled else QColor("#FFFFFF")
+        checkbox_color = QColor("#F4AEB5") if not enabled else QColor("#FFFFFF")
+        for column in range(self.review_items_table.columnCount()):
+            cell = self.review_items_table.item(row_index, column)
+            if cell is not None:
+                cell.setBackground(checkbox_color if column == 0 and not enabled else row_color)
+        self.review_items_table.viewport().update()
 
     def on_review_table_item_changed(self, item: QTableWidgetItem) -> None:
         if item.column() == 0:
@@ -1273,12 +1282,7 @@ class ProgramWorkflowDialog(QWidget):
                 QMessageBox.warning(self, "تغییر وضعیت بند ناموفق", str(exc))
                 self.refresh_review_items()
                 return
-            background = QColor("#FFFFFF") if enabled else QColor("#FFF1F2")
-            item.setBackground(background)
-            for column in range(1, self.review_items_table.columnCount()):
-                cell = self.review_items_table.item(item.row(), column)
-                if cell is not None:
-                    cell.setBackground(background)
+            self._apply_review_row_state(item.row(), enabled)
             return
 
         # ستون شماره ردیف فقط نمایشی است؛ سایر ستون‌های محتوایی مستقیم ذخیره می‌شوند.
