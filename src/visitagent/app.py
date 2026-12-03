@@ -817,22 +817,23 @@ class ProgramWorkflowDialog(QWidget):
         group_actions.addStretch(1)
         personnel_layout.addLayout(group_actions)
         self.personnel_box.setLayout(personnel_layout)
-        self.personnel_box.setMaximumWidth(650)
+        self.personnel_box.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
+        )
 
-        right_panel = QWidget()
-        right_panel.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
-        right_column = QVBoxLayout(right_panel)
-        right_column.setContentsMargins(0, 0, 0, 0)
-        right_column.setSpacing(8)
-        right_column.addWidget(self.personnel_box)
-        right_column.addWidget(self.commendations_box)
-        right_column.addWidget(self.discipline_box)
-        right_column.addStretch(1)
+        actions_row = QWidget()
+        actions_row.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        actions_row_layout = QHBoxLayout(actions_row)
+        actions_row_layout.setContentsMargins(0, 0, 0, 0)
+        actions_row_layout.setSpacing(12)
+        actions_row_layout.addWidget(self.commendations_box, 1)
+        actions_row_layout.addWidget(self.discipline_box, 1)
 
         layout = QVBoxLayout()
         # Full-width horizontal organization row above the personnel cards.
         layout.addWidget(organization_box)
-        layout.addWidget(right_panel)
+        layout.addWidget(self.personnel_box)
+        layout.addWidget(actions_row)
         layout.addWidget(self.review_box)
         layout.addWidget(self.agreements_box)
         layout.addStretch(1)
@@ -948,7 +949,6 @@ class ProgramWorkflowDialog(QWidget):
         buttons.addStretch(1)
         layout.addLayout(buttons)
         box.setLayout(layout)
-        box.setMaximumWidth(650)
         return box
 
     def refresh_personnel_actions(self) -> None:
