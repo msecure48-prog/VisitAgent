@@ -312,7 +312,7 @@ class MainWindow(QMainWindow):
         self.step_selection_checks: dict[str, QCheckBox] = {}
         for step_key, step_title in WORKFLOW_STEPS:
             check = QCheckBox(step_title)
-            check.setChecked(step_key not in {"commendations", "discipline"})
+            check.setChecked(True)
             self.step_selection_checks[step_key] = check
             step_selection_layout.addWidget(check)
         self.step_selection_box.setLayout(step_selection_layout)
@@ -549,7 +549,7 @@ class MainWindow(QMainWindow):
         ):
             field.clear()
         for key, check in self.step_selection_checks.items():
-            check.setChecked(key not in {"commendations", "discipline"})
+            check.setChecked(True)
         for key in self.pending_source_files:
             self.pending_source_files[key] = None
             self.source_file_labels[key].clear()
