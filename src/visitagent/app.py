@@ -1358,21 +1358,45 @@ class ProgramWorkflowDialog(QWidget):
         self.review_targets_table.setToolTip("برای نمایش جزئیات، روی ردیف بازبینه کلیک کنید.")
         review_layout.addWidget(self.review_targets_table)
         review_actions = QHBoxLayout()
+        review_actions.setSpacing(5)
         to_final_button = QPushButton("ادامه به مرحله سوم-اجرا")
         to_final_button.setObjectName("primaryActionButton")
-        to_final_button.setMinimumHeight(40)
+        to_final_button.setFixedSize(178, 48)
         to_final_button.clicked.connect(self.open_status_window)
         review_actions.addWidget(to_final_button)
-        review_actions.addStretch(1)
-        average_score_label = QLabel("نمره میانگین: 100")
+
+        # Compact, equal-size summary boxes between Continue and the average score.
+        summary_boxes = [
+            ("تعداد محاسن", "#DCFCE7", "#166534", "#86EFAC"),
+            ("تعداد معایب جزئی", "#FEF3C7", "#92400E", "#FCD34D"),
+            ("تعداد معایب اساسی", "#FEF3C7", "#92400E", "#FCD34D"),
+            ("تعداد نواقص جزئی", "#FEE2E2", "#991B1B", "#FCA5A5"),
+            ("تعداد نواقص اساسی", "#FEE2E2", "#991B1B", "#FCA5A5"),
+            ("تعداد انجام وظیفه", "#DBEAFE", "#1E40AF", "#93C5FD"),
+            ("تعداد کد فعالیت‌ها", "#EDE9FE", "#5B21B6", "#C4B5FD"),
+        ]
+        for title, background, foreground, border in summary_boxes:
+            box = QLabel(f"{title}\\n۰")
+            box.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            box.setWordWrap(True)
+            box.setFixedSize(91, 48)
+            box.setStyleSheet(
+                "QLabel {"
+                f"color:{foreground}; background:{background}; border:1px solid {border};"
+                "border-radius:7px; padding:2px; font-size:9px; font-weight:700;"
+                "}"
+            )
+            review_actions.addWidget(box)
+
+        average_score_label = QLabel("نمره میانگین\\n۱۰۰")
         average_score_label.setObjectName("averageScoreLabel")
-        average_score_label.setAlignment(
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
-        )
+        average_score_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        average_score_label.setWordWrap(True)
+        average_score_label.setFixedSize(91, 48)
         average_score_label.setStyleSheet(
             "QLabel#averageScoreLabel { color:#1D4ED8; background:#EFF6FF; "
-            "border:1px solid #BFDBFE; border-radius:8px; padding:8px 16px; "
-            "font-size:14px; font-weight:700; }"
+            "border:1px solid #BFDBFE; border-radius:7px; padding:2px; "
+            "font-size:10px; font-weight:700; }"
         )
         review_actions.addWidget(average_score_label)
         review_layout.addLayout(review_actions)
