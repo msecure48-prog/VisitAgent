@@ -675,11 +675,50 @@ class ProgramWorkflowDialog(QWidget):
         self.status_page = QWidget()
         status_layout = QVBoxLayout(self.status_page)
         status_layout.setContentsMargins(24, 24, 24, 24)
+        status_layout.setSpacing(12)
+
+        self.submission_step_names = [
+            ("پیش‌بینی", "prediction"),
+            ("سازماندهی", "organization"),
+            ("گروه", "group"),
+            ("بازبینه", "review"),
+            ("توافقات", "agreements"),
+            ("تشویقات", "commendations"),
+            ("تنبیهات", "discipline"),
+            ("گزارش", "report"),
+        ]
+        self.submission_overview_table = QTableWidget(len(self.submission_step_names), 2)
+        self.submission_overview_table.setHorizontalHeaderLabels(["ردیف", "بخش‌های قابل ارسال"])
+        self.submission_overview_table.verticalHeader().setVisible(False)
+        self.submission_overview_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.submission_overview_table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
+        self.submission_overview_table.horizontalHeader().setStretchLastSection(True)
+        self.submission_overview_table.setMaximumHeight(310)
+        for row, (title, _key) in enumerate(self.submission_step_names):
+            number_item = QTableWidgetItem(str(row + 1))
+            number_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+            title_item = QTableWidgetItem(title)
+            self.submission_overview_table.setItem(row, 0, number_item)
+            self.submission_overview_table.setItem(row, 1, title_item)
+        status_layout.addWidget(self.submission_overview_table)
+
         run_agent = QPushButton("تایید نهایی و ارسال به سامانه")
         run_agent.setObjectName("primaryActionButton")
+        run_agent.setMinimumHeight(46)
         run_agent.clicked.connect(self.run_agent)
-        status_layout.addWidget(run_agent, alignment=Qt.AlignmentFlag.AlignLeft)
+        status_layout.addWidget(run_agent, alignment=Qt.AlignmentFlag.AlignHCenter)
         self.final_run_button = run_agent
+
+        self.submission_progress_table = QTableWidget(9, 3)
+        self.submission_progress_table.setHorizontalHeaderLabels(["مرحله", "وضعیت", "علت خطا / نتیجه"])
+        self.submission_progress_table.verticalHeader().setVisible(False)
+        self.submission_progress_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.submission_progress_table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
+        self.submission_progress_table.horizontalHeader().setStretchLastSection(True)
+        self.submission_progress_table.setMinimumHeight(300)
+        self.submission_progress_table.hide()
+        self._reset_submission_progress_table()
+        status_layout.addWidget(self.submission_progress_table)
         organization_box = QGroupBox("۱. سازماندهی")
         self.organization_box = organization_box
         organization_row = QHBoxLayout()
@@ -954,21 +993,58 @@ class ProgramWorkflowDialog(QWidget):
         self.refresh()
         self._show_workflow_stage(self.status_page, "مرحله سوم-اجرا")
 
+    def _reset_submission_progress_table(self) -> None:
+        rows = [name for name, _key in self.submission_step_names] + ["تکمیل شد"]
+        self.submission_progress_table.setRowCount(len(rows))
+        for row, title in enumerate(rows):
+            title_item = QTableWidgetItem(title)
+            status_item = QTableWidgetItem("در انتظار")
+            detail_item = QTableWidgetItem("هنوز اجرا نشده است")
+            for item in (title_item, status_item, detail_item):
+                item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+            status_item.setForeground(QColor("#8A6D3B"))
+            self.submission_progress_table.setItem(row, 0, title_item)
+            self.submission_progress_table.setItem(row, 1, status_item)
+            self.submission_progress_table.setItem(row, 2, detail_item)
+
+    def _set_submission_step_result(self, row: int, success: bool, detail: str) -> None:
+        if not 0 <= row < self.submission_progress_table.rowCount():
+            return
+        status_item = self.submission_progress_table.item(row, 1)
+        detail_item = self.submission_progress_table.item(row, 2)
+        if status_item is None or detail_item is None:
+            return
+        status_item.setText("✓ انجام شد" if success else "✕ خطا")
+        color = QColor("#16803C") if success else QColor("#D32F2F")
+        status_item.setForeground(color)
+        detail_item.setText(detail)
+        detail_item.setForeground(color)
+
     def run_agent(self) -> None:
         answer = QMessageBox.question(
             self.status_page,
-            "تأیید ارسال به سامانه اداره",
-            "آیا وضعیت ثبت همه بخش‌ها را بررسی کرده‌اید و برای ارسال اطلاعات به سامانه اداره تأیید می‌کنید؟",
+            "تأیید نهایی",
+            "پس از تأیید، فرایند ارسال مرحله‌ای اطلاعات آغاز می‌شود. ادامه می‌دهید؟",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
         if answer != QMessageBox.StandardButton.Yes:
             return
-        QMessageBox.information(
+
+        self.submission_progress_table.show()
+        self._reset_submission_progress_table()
+        # The real intranet automation is not connected yet. Never display false success.
+        reason = "ارسال آغاز نشد؛ اتصال به سامانه اداره و گردش ورود/CAPTCHA هنوز پیاده‌سازی نشده است."
+        for row in range(8):
+            self._set_submission_step_result(row, False, reason)
+        self._set_submission_step_result(8, False, "تکمیل نشد؛ حداقل یک مرحله ارسال نشده است.")
+        self.final_run_button.setEnabled(False)
+        self.final_run_button.setToolTip("پس از پیاده‌سازی اتصال سامانه فعال خواهد شد.")
+        QMessageBox.warning(
             self.status_page,
-            "اتصال سامانه هنوز آماده نیست",
-            "تأیید شما دریافت شد؛ اما اتصال به سامانه اداره، ورود و CAPTCHA و ثبت فرم‌ها "
-            "هنوز پیاده‌سازی و آزمایش نشده است. هیچ اطلاعاتی به سامانه اداره ارسال نشد.",
+            "ارسال انجام نشد",
+            "جدول وضعیت نمایش داده شد، اما هیچ اطلاعاتی به سامانه اداره ارسال نشد؛ "
+            "ابتدا باید اتصال سامانه و ورود با CAPTCHA پیاده‌سازی شود.",
         )
 
     def _apply_step_preferences(self) -> None:
