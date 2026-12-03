@@ -61,8 +61,11 @@ QCheckBox {
  padding:5px 6px; min-height:28px;
 }
 QCheckBox#workflowStepCheck {
- background:#F5F8FF; border:1px solid #D5E1F2; border-radius:9px;
- padding:8px 9px; min-height:24px;
+ background:#F5F8FF; border:1px solid #D5E1F2; border-radius:7px;
+ padding:3px 6px; min-height:17px; font-size:9pt;
+}
+QCheckBox#workflowStepCheck::indicator {
+ width:16px; height:16px; min-width:16px; min-height:16px;
 }
 QCheckBox#workflowStepCheck:hover {
  background:#EAF1FF; border-color:#8CB2F2;
