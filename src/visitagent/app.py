@@ -756,8 +756,9 @@ class ProgramWorkflowDialog(QWidget):
         self.step_preferences = self.store.get_step_preferences(self.program_id)
         self.status_page = QWidget()
         status_layout = QVBoxLayout(self.status_page)
-        status_layout.setContentsMargins(24, 24, 24, 24)
-        status_layout.setSpacing(12)
+        status_layout.setContentsMargins(16, 12, 16, 16)
+        status_layout.setSpacing(5)
+        status_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         self.submission_step_names = [
             ("پیش‌بینی", "prediction"),
@@ -784,11 +785,18 @@ class ProgramWorkflowDialog(QWidget):
             self.submission_overview_table.setItem(row, 1, title_item)
         status_layout.addWidget(self.submission_overview_table)
 
-        run_agent = QPushButton("تایید نهایی و ارسال به سامانه")
-        run_agent.setObjectName("primaryActionButton")
+        run_agent = QPushButton("تأیید نهایی و ارسال به سامانه")
+        run_agent.setObjectName("finalSubmitButton")
         run_agent.setMinimumHeight(46)
+        run_agent.setStyleSheet(
+            "QPushButton#finalSubmitButton { background-color:#FACC15; color:#111827; "
+            "border:1px solid #D4A900; border-radius:8px; padding:8px 18px; "
+            "font-weight:700; } "
+            "QPushButton#finalSubmitButton:hover { background-color:#FDE047; } "
+            "QPushButton#finalSubmitButton:disabled { background-color:#E5E7EB; color:#6B7280; }"
+        )
         run_agent.clicked.connect(self.run_agent)
-        status_layout.addWidget(run_agent, alignment=Qt.AlignmentFlag.AlignHCenter)
+        status_layout.addWidget(run_agent)
         self.final_run_button = run_agent
 
         self.submission_progress_table = QTableWidget(9, 3)
@@ -798,6 +806,7 @@ class ProgramWorkflowDialog(QWidget):
         self.submission_progress_table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
         self.submission_progress_table.horizontalHeader().setStretchLastSection(True)
         self.submission_progress_table.setMinimumHeight(300)
+        self.submission_progress_table.setMaximumHeight(420)
         self.submission_progress_table.hide()
         self._reset_submission_progress_table()
         status_layout.addWidget(self.submission_progress_table)
