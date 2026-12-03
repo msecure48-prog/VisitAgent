@@ -285,10 +285,7 @@ class MainWindow(QMainWindow):
         self.step_selection_box.setLayout(step_selection_layout)
         self.step_selection_box.setMaximumWidth(260)
 
-        hint = QLabel(
-            "تاریخ‌ها را به شکل سال/ماه/روز وارد کنید. فهرست گزینه‌های رسمی سامانه در مرحله اتصال "
-            "به سامانه تکمیل می‌شود؛ فعلاً نوع بازدید/بازرسی را می‌توانید دستی بنویسید."
-        )
+        hint = QLabel("تاریخ‌ها را به شکل سال/ماه/روز وارد کنید.")
         hint.setWordWrap(True)
         save_button = QPushButton("ذخیره و اجرای برنامه")
         save_button.clicked.connect(self.save_program)
