@@ -1309,12 +1309,17 @@ class ProgramWorkflowDialog(QWidget):
         status_layout.addWidget(self.submission_status_label)
         status_layout.addWidget(self.submission_progress_bar)
 
-        self.submission_progress_table = QTableWidget(9, 3)
-        self.submission_progress_table.setHorizontalHeaderLabels(["مرحله", "وضعیت", "علت خطا / نتیجه"])
+        self.submission_progress_table = QTableWidget(9, 4)
+        self.submission_progress_table.setHorizontalHeaderLabels(
+            ["مرحله", "وضعیت ثبت", "درصد پیشرفت", "نتیجه / علت خطا"]
+        )
         self.submission_progress_table.verticalHeader().setVisible(False)
         self.submission_progress_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.submission_progress_table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
         self.submission_progress_table.horizontalHeader().setStretchLastSection(True)
+        self.submission_progress_table.setColumnWidth(0, 125)
+        self.submission_progress_table.setColumnWidth(1, 115)
+        self.submission_progress_table.setColumnWidth(2, 105)
         self.submission_progress_table.setMinimumHeight(300)
         self.submission_progress_table.setMaximumHeight(420)
         self.submission_progress_table.hide()
@@ -1764,31 +1769,49 @@ class ProgramWorkflowDialog(QWidget):
         main_window.start_new_program_from_workflow()
 
     def _reset_submission_progress_table(self) -> None:
-        rows = [name for name, _key in self.submission_step_names] + ["تکمیل شد"]
+        rows = [name for name, _key in self.submission_step_names] + ["تکمیل نهایی"]
         self.submission_progress_table.setRowCount(len(rows))
         for row, title in enumerate(rows):
             title_item = QTableWidgetItem(title)
             status_item = QTableWidgetItem("در انتظار")
+            percent_item = QTableWidgetItem("۰٪")
             detail_item = QTableWidgetItem("هنوز اجرا نشده است")
-            for item in (title_item, status_item, detail_item):
+            for item in (title_item, status_item, percent_item, detail_item):
                 item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             status_item.setForeground(QColor("#8A6D3B"))
+            percent_item.setForeground(QColor("#64748B"))
             self.submission_progress_table.setItem(row, 0, title_item)
             self.submission_progress_table.setItem(row, 1, status_item)
-            self.submission_progress_table.setItem(row, 2, detail_item)
+            self.submission_progress_table.setItem(row, 2, percent_item)
+            self.submission_progress_table.setItem(row, 3, detail_item)
 
-    def _set_submission_step_result(self, row: int, success: bool, detail: str) -> None:
+    def _set_submission_step_result(
+        self, row: int, status: str, detail: str, percent: int = 0
+    ) -> None:
+        """Update one row using success/error/skipped/running states."""
         if not 0 <= row < self.submission_progress_table.rowCount():
             return
         status_item = self.submission_progress_table.item(row, 1)
-        detail_item = self.submission_progress_table.item(row, 2)
-        if status_item is None or detail_item is None:
+        percent_item = self.submission_progress_table.item(row, 2)
+        detail_item = self.submission_progress_table.item(row, 3)
+        if status_item is None or percent_item is None or detail_item is None:
             return
-        status_item.setText("✓ انجام شد" if success else "✕ خطا")
-        color = QColor("#16803C") if success else QColor("#D32F2F")
-        status_item.setForeground(color)
+
+        percent = max(0, min(100, int(percent)))
+        styles = {
+            "success": ("✓ ثبت شد", "#16803C", "#E8F7EE"),
+            "error": ("✕ خطا", "#D32F2F", "#FDECEC"),
+            "skipped": ("— صرف‌نظر شد", "#7C3AED", "#F1EAFE"),
+            "running": ("● در حال ثبت", "#176B7A", "#E6F4F6"),
+            "pending": ("در انتظار", "#8A6D3B", "#FFF7E6"),
+        }
+        label, foreground, background = styles.get(status, styles["pending"])
+        status_item.setText(label)
+        percent_item.setText(f"{percent}٪".translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")))
         detail_item.setText(detail)
-        detail_item.setForeground(color)
+        for item in (status_item, percent_item, detail_item):
+            item.setForeground(QColor(foreground))
+            item.setBackground(QColor(background))
 
     def run_agent(self) -> None:
         answer = QMessageBox.question(
@@ -1808,9 +1831,17 @@ class ProgramWorkflowDialog(QWidget):
         # The real intranet automation is not connected yet. Never display false progress.
         reason = "ارسال آغاز نشد؛ اتصال به سامانه اداره و گردش ورود/CAPTCHA هنوز پیاده‌سازی نشده است."
         self.submission_status_label.setText("وضعیت: " + reason)
-        for row in range(8):
-            self._set_submission_step_result(row, False, reason)
-        self._set_submission_step_result(8, False, "تکمیل نشد؛ حداقل یک مرحله ارسال نشده است.")
+        preferences = self.store.get_step_preferences(self.program_id)
+        for row, (_title, key) in enumerate(self.submission_step_names):
+            if not preferences.get(key, True):
+                self._set_submission_step_result(
+                    row, "skipped", "طبق انتخاب کاربر، ثبت این بخش انجام نمی‌شود.", 0
+                )
+            else:
+                self._set_submission_step_result(row, "error", reason, 0)
+        self._set_submission_step_result(
+            8, "error", "تکمیل نهایی انجام نشد؛ اتصال به سامانه برقرار نیست.", 0
+        )
         self.final_run_button.setEnabled(False)
         self.final_run_button.setToolTip("پس از پیاده‌سازی اتصال سامانه فعال خواهد شد.")
         QMessageBox.warning(
