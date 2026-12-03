@@ -690,34 +690,16 @@ class ProgramWorkflowDialog(QWidget):
         self.agreements_box = QGroupBox("۴. توافقات")
         agreements_layout = QVBoxLayout()
         self.agreements_table = QTableWidget(0, 2)
-        self.agreements_table.setHorizontalHeaderLabels(["شرح توافق", "نیاز به پیگیری"])
+        self.agreements_table.setHorizontalHeaderLabels(["متن توافق", "وضعیت پیگیری"])
         self.agreements_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.agreements_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.agreements_table.horizontalHeader().setStretchLastSection(True)
+        self.agreements_table.setColumnWidth(0, 620)
+        self.agreements_table.setColumnWidth(1, 150)
         agreements_layout.addWidget(self.agreements_table)
-        self.agreement_description = QLineEdit()
-        self.agreement_description.setPlaceholderText("شرح توافق را وارد کنید")
-        self.agreement_follow_up = QCheckBox("این توافق نیاز به پیگیری دارد")
-        self.agreement_follow_up.setChecked(False)
-        agreements_form = QFormLayout()
-        agreements_form.addRow("شرح توافق:", self.agreement_description)
-        agreements_form.addRow("", self.agreement_follow_up)
-        agreements_layout.addLayout(agreements_form)
-        agreement_actions = QHBoxLayout()
-        add_agreement = QPushButton("افزودن توافق")
-        add_agreement.clicked.connect(self.add_agreement)
-        import_agreements = QPushButton("استخراج توافق‌ها از Word")
-        import_agreements.clicked.connect(self.import_agreements_from_docx)
-        edit_agreement = QPushButton("ویرایش توافق")
-        edit_agreement.clicked.connect(self.edit_agreement)
-        delete_agreement = QPushButton("حذف توافق")
-        delete_agreement.clicked.connect(self.delete_agreement)
-        agreement_actions.addWidget(add_agreement)
-        agreement_actions.addWidget(import_agreements)
-        agreement_actions.addWidget(edit_agreement)
-        agreement_actions.addWidget(delete_agreement)
-        agreement_actions.addStretch(1)
-        agreements_layout.addLayout(agreement_actions)
+        agreements_note = QLabel("متن هر توافق از فایل انتخاب‌شده در صفحه اول وارد می‌شود. متن و وضعیت پیگیری را مستقیماً در همین جدول ویرایش کنید.")
+        agreements_note.setWordWrap(True)
+        agreements_layout.addWidget(agreements_note)
         self.agreements_box.setLayout(agreements_layout)
 
         self.commendations_box = self._build_personnel_action_box(
@@ -809,6 +791,7 @@ class ProgramWorkflowDialog(QWidget):
         self.supervision_days_input.valueChanged.connect(self._save_organization_automatically)
         self.distance_input.valueChanged.connect(self._save_organization_automatically)
         self._apply_step_preferences()
+        self._load_initial_agreements()
         self.refresh()
         decorate_window(self)
 
@@ -1197,31 +1180,62 @@ class ProgramWorkflowDialog(QWidget):
             f"{count} شرح توافق در پرونده محلی ذخیره شد. نیاز به پیگیری برای همه موارد فعلاً «ندارد» است.",
         )
 
+    def _load_initial_agreements(self) -> None:
+        """Import agreement descriptions from the source file once, when the list is empty."""
+        if self.store.list_agreements(self.program_id):
+            return
+        saved_files = self.store.list_source_files(self.program_id, "agreement")
+        if not saved_files:
+            return
+        file_path = saved_files[-1]["stored_path"]
+        if not file_path or not Path(file_path).is_file():
+            return
+        try:
+            descriptions = extract_agreement_descriptions(file_path)
+            if descriptions:
+                self.store.add_agreements(self.program_id, descriptions)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "خواندن فایل توافقات", str(exc))
+
     def refresh_agreements(self) -> None:
         rows = self.store.list_agreements(self.program_id)
         self.agreements_table.setRowCount(len(rows))
         for index, agreement in enumerate(rows):
-            description = QTableWidgetItem(agreement["description"])
-            description.setData(Qt.ItemDataRole.UserRole, agreement["id"])
-            follow_up = QTableWidgetItem(
-                "دارد" if agreement["follow_up"] else "ندارد"
+            agreement_id = int(agreement["id"])
+            description = QLineEdit(str(agreement["description"]))
+            description.setPlaceholderText("متن توافق")
+            description.editingFinished.connect(
+                lambda aid=agreement_id, field=description: self._save_agreement_row(aid, field, None)
             )
-            self.agreements_table.setItem(index, 0, description)
-            self.agreements_table.setItem(index, 1, follow_up)
+            follow_up = QComboBox()
+            follow_up.addItems(["ندارد", "دارد"])
+            follow_up.setCurrentIndex(1 if agreement["follow_up"] else 0)
+            follow_up.currentIndexChanged.connect(
+                lambda _index, aid=agreement_id, field=description, status=follow_up:
+                    self._save_agreement_row(aid, field, status)
+            )
+            self.agreements_table.setCellWidget(index, 0, description)
+            self.agreements_table.setCellWidget(index, 1, follow_up)
+            self.agreements_table.setRowHeight(index, 42)
 
-    def add_agreement(self) -> None:
-        try:
-            self.store.add_agreement(
-                self.program_id, self.agreement_description.text(),
-                self.agreement_follow_up.isChecked(),
-                self.agreements_table.rowCount() + 1,
-            )
-        except ValueError as exc:
-            QMessageBox.warning(self, "ثبت توافق ناموفق", str(exc))
+    def _save_agreement_row(self, agreement_id: int, description_field, status_combo) -> None:
+        current_rows = {
+            int(row["id"]): row for row in self.store.list_agreements(self.program_id)
+        }
+        existing = current_rows.get(agreement_id)
+        if existing is None:
             return
-        self.agreement_description.clear()
-        self.agreement_follow_up.setChecked(False)
-        self.refresh_agreements()
+        description = description_field.text().strip()
+        follow_up = (
+            bool(status_combo.currentIndex())
+            if status_combo is not None else bool(existing["follow_up"])
+        )
+        try:
+            self.store.update_agreement(agreement_id, description, follow_up)
+        except ValueError as exc:
+            QMessageBox.warning(self, "ذخیره توافق ناموفق", str(exc))
+            description_field.setText(existing["description"])
+            return
 
     def selected_agreement_id(self) -> int | None:
         row = self.agreements_table.currentRow()
