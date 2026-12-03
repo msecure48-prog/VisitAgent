@@ -579,13 +579,13 @@ class LocalStore:
             raise ValueError("target_code cannot be empty")
         with self.connect() as connection:
             program = connection.execute(
-                "SELECT end_date FROM programs WHERE id = ?", (program_id,)
+                "SELECT id FROM programs WHERE id = ?", (program_id,)
             ).fetchone()
             if program is None:
                 raise ValueError("Program was not found.")
-            date_value = str(program["end_date"]).strip()
+            date_value = str(review_date).strip()
             if not date_value:
-                raise ValueError("Program end date is not set.")
+                raise ValueError("Review date cannot be empty.")
             cursor = connection.execute(
                 """INSERT INTO review_targets (program_id, target_code, review_date)
                    VALUES (?, ?, ?)""",
