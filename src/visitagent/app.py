@@ -7,7 +7,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QCalendar, QDate, QLocale, QRegularExpression, Qt
+from PySide6.QtCore import QCalendar, QDate, QLocale, QRegularExpression, QSize, Qt
 from PySide6.QtGui import QAction, QTextCharFormat, QColor, QBrush, QPalette, QRegularExpressionValidator
 from PySide6.QtWidgets import (
     QApplication,
@@ -126,7 +126,16 @@ class RightAlignedItemDelegate(QStyledItemDelegate):
 
 
 class WorkflowTabBar(QTabBar):
-    """Paint workflow-stage tabs uniformly with a warm yellow background."""
+    """Keep every tab exactly as tall as the permanent 'ثبت برنامه' tab."""
+
+    def tabSizeHint(self, index: int) -> QSize:
+        size = super().tabSizeHint(index)
+        # Tab zero is the permanent registration tab. Use its measured height
+        # as the single source of truth for every dynamically added stage tab.
+        if self.count() > 0 and index != 0:
+            reference_height = super().tabSizeHint(0).height()
+            return QSize(size.width(), reference_height)
+        return size
 
     def paintEvent(self, event) -> None:
         painter = QStylePainter(self)
@@ -139,7 +148,8 @@ class WorkflowTabBar(QTabBar):
                 painter.save()
                 painter.setPen(QColor("#D97706" if selected else "#EAB308"))
                 painter.setBrush(QColor("#FACC15" if selected else "#FDE68A"))
-                painter.drawRoundedRect(rect, 9, 9)
+                painter.setFont(option.font)
+                painter.drawRoundedRect(rect, 10, 10)
                 painter.setPen(QColor("#713F12"))
                 painter.drawText(
                     rect.adjusted(9, 0, -9, 0),
