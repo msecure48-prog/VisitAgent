@@ -689,32 +689,23 @@ class MainWindow(QMainWindow):
             controller.main_tabs = self.tabs
             controller.main_stage_pages = []
 
-            stage_specs = [
-                (controller.stage_two_page, "مرحله اول", "stage_one"),
-            ]
-            if controller.review_stage_page is not None:
-                stage_specs.append(
-                    (controller.review_stage_page, "مرحله دوم", "stage_two")
-                )
-            stage_specs.append(
-                (controller.status_page, "مرحله سوم-اجرا", "stage_three")
-            )
+            # Only the first stage is added at registration time.
+            # Later stages are inserted one by one when the user presses Continue.
+            first_page = controller.stage_two_page
+            inner_index = controller.workflow_tabs.indexOf(first_page)
+            if inner_index >= 0:
+                controller.workflow_tabs.removeTab(inner_index)
+            first_page.setParent(None)
+            first_page.setProperty("workflowStageKey", "stage_one")
+            first_index = self.tabs.insertTab(1, first_page, "مرحله اول")
+            self.tabs.tabBar().setTabData(first_index, "workflow-stage")
+            self._install_tab_close_button(first_index)
+            self.workflow_stage_pages.append(first_page)
+            controller.main_stage_pages.append(first_page)
 
-            for offset, (page, title, stage_key) in enumerate(stage_specs):
-                inner_index = controller.workflow_tabs.indexOf(page)
-                if inner_index >= 0:
-                    controller.workflow_tabs.removeTab(inner_index)
-                page.setParent(None)
-                page.setProperty("workflowStageKey", stage_key)
-                tab_index = self.tabs.insertTab(1 + offset, page, title)
-                self.tabs.tabBar().setTabData(tab_index, "workflow-stage")
-                self._install_tab_close_button(tab_index)
-                self.workflow_stage_pages.append(page)
-                controller.main_stage_pages.append(page)
-
-            # The first stage is visible immediately. Every Continue button
-            # switches directly to an already-created main-window tab.
-            self.tabs.setCurrentWidget(controller.stage_two_page)
+            # Stage two and stage three remain inside the controller until
+            # the preceding stage's Continue button is pressed.
+            self.tabs.setCurrentWidget(first_page)
             QApplication.processEvents()
         except Exception as exc:
             QMessageBox.critical(
@@ -1272,8 +1263,14 @@ class ProgramWorkflowDialog(QWidget):
             if page not in getattr(self, "main_stage_pages", []):
                 self.main_stage_pages.append(page)
             main_window = self.parent()
-            if main_window is not None and hasattr(main_window, "_install_tab_close_button"):
-                main_window._install_tab_close_button(tab_index)
+            if main_window is not None:
+                # Keep the main-window close handler aware of every dynamically
+                # inserted stage so all stage tabs behave identically.
+                if hasattr(main_window, "workflow_stage_pages"):
+                    if page not in main_window.workflow_stage_pages:
+                        main_window.workflow_stage_pages.append(page)
+                if hasattr(main_window, "_install_tab_close_button"):
+                    main_window._install_tab_close_button(tab_index)
 
         # The target page is already in the main QTabWidget; select it directly.
         if main_tabs.indexOf(page) >= 0:
