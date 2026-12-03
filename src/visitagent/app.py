@@ -725,12 +725,13 @@ class ProgramWorkflowDialog(QWidget):
         self.review_target_combo.currentIndexChanged.connect(self.refresh_review_items)
         review_layout.addWidget(QLabel("بازبینه انتخاب‌شده:"))
         review_layout.addWidget(self.review_target_combo)
-        self.review_items_table = QTableWidget(0, 7)
+        self.review_items_table = QTableWidget(0, 8)
         self.review_items_table.setHorizontalHeaderLabels(
-            ["ردیف", "متن بند", "نمره", "کیفیت", "رده خودی", "رده مافوق", "توضیحات"]
+            ["غیرفعال", "ردیف", "متن بند", "نمره", "کیفیت", "رده خودی", "رده مافوق", "توضیحات"]
         )
         self.review_items_table.horizontalHeader().setStretchLastSection(True)
         self.review_items_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.review_items_table.itemChanged.connect(self.on_review_item_toggled)
         self.review_items_table.cellClicked.connect(self.show_review_cell_text)
         self.review_items_table.cellDoubleClicked.connect(
             lambda _row, _column: self.edit_review_item()
@@ -1163,26 +1164,61 @@ class ProgramWorkflowDialog(QWidget):
     def refresh_review_items(self) -> None:
         target_id = self.review_target_combo.currentData()
         rows = self.store.list_review_items(target_id) if target_id is not None else []
+        self.review_items_table.blockSignals(True)
         self.review_items_table.setRowCount(len(rows))
         for row_index, row in enumerate(rows):
+            enabled = bool(row["enabled"])
+            checkbox = QTableWidgetItem()
+            checkbox.setFlags(
+                Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable
+                | Qt.ItemFlag.ItemIsSelectable
+            )
+            checkbox.setCheckState(
+                Qt.CheckState.Checked if not enabled else Qt.CheckState.Unchecked
+            )
+            checkbox.setData(Qt.ItemDataRole.UserRole, int(row["id"]))
+            self.review_items_table.setItem(row_index, 0, checkbox)
             values = (
                 row["item_order"], row["item_text"], row["score"],
                 row["execution_quality"], row["own_rank"], row["superior_rank"], row["notes"],
             )
-            for column, value in enumerate(values):
+            for offset, value in enumerate(values, start=1):
                 cell = QTableWidgetItem(str(value))
-                if column == 1:
+                if offset == 2:
                     cell.setData(Qt.ItemDataRole.UserRole, int(row["id"]))
-                self.review_items_table.setItem(row_index, column, cell)
+                if not enabled:
+                    cell.setForeground(QColor("#888888"))
+                self.review_items_table.setItem(row_index, offset, cell)
+        self.review_items_table.blockSignals(False)
+
+    def on_review_item_toggled(self, checkbox: QTableWidgetItem) -> None:
+        if checkbox.column() != 0:
+            return
+        item_id = checkbox.data(Qt.ItemDataRole.UserRole)
+        if item_id is None:
+            return
+        enabled = checkbox.checkState() != Qt.CheckState.Checked
+        try:
+            self.store.set_review_item_enabled(int(item_id), enabled)
+        except ValueError as exc:
+            QMessageBox.warning(self, "تغییر وضعیت بند ناموفق", str(exc))
+            self.refresh_review_items()
+            return
+        row_index = checkbox.row()
+        color = QColor("#222222") if enabled else QColor("#888888")
+        for column in range(1, self.review_items_table.columnCount()):
+            cell = self.review_items_table.item(row_index, column)
+            if cell is not None:
+                cell.setForeground(color)
 
     def show_review_cell_text(self, row: int, column: int) -> None:
-        if column not in (1, 6):
+        if column not in (2, 7):
             return
         cell = self.review_items_table.item(row, column)
         if cell is None or not cell.text().strip():
             return
 
-        title = "متن بند بازبینه" if column == 1 else "توضیحات"
+        title = "متن بند بازبینه" if column == 2 else "توضیحات"
         dialog = QDialog(self)
         dialog.setWindowTitle(title)
         dialog.resize(520, 240)
@@ -1202,7 +1238,7 @@ class ProgramWorkflowDialog(QWidget):
         if row < 0:
             QMessageBox.information(self, "انتخاب بند", "ابتدا یک بند بازبینه را انتخاب کنید.")
             return None
-        item = self.review_items_table.item(row, 1)
+        item = self.review_items_table.item(row, 2)
         return int(item.data(Qt.ItemDataRole.UserRole)) if item else None
 
     def edit_review_item(self) -> None:
@@ -1211,7 +1247,7 @@ class ProgramWorkflowDialog(QWidget):
             return
         row_index = self.review_items_table.currentRow()
         current = [self.review_items_table.item(row_index, col).text()
-                   for col in range(1, 7)]
+                   for col in range(2, 8)]
         item_text, accepted = QInputDialog.getMultiLineText(
             self, "ویرایش بند بازبینه", "متن بند:", current[0]
         )
