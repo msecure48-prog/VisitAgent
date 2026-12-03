@@ -767,6 +767,7 @@ class ProgramWorkflowDialog(QWidget):
         self.personnel_box.setMaximumWidth(420)
 
         right_panel = QWidget()
+        right_panel.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         right_column = QVBoxLayout(right_panel)
         right_column.setContentsMargins(0, 0, 0, 0)
         right_column.setSpacing(8)
@@ -777,14 +778,18 @@ class ProgramWorkflowDialog(QWidget):
 
         layout = QVBoxLayout()
         top_sections = QHBoxLayout()
+        top_sections.setDirection(QBoxLayout.Direction.RightToLeft)
         top_sections.setSpacing(12)
-        top_sections.addWidget(right_panel, 1)
+        # Organization remains on the right; personnel cards sit opposite it.
         top_sections.addWidget(organization_box, 1)
+        top_sections.addWidget(right_panel, 1)
         layout.addLayout(top_sections)
         layout.addWidget(self.review_box)
         layout.addWidget(self.agreements_box)
+        layout.addStretch(1)
         status_button = QPushButton("مرحله بعد: بررسی نهایی و اجرا")
         status_button.setObjectName("primaryActionButton")
+        status_button.setMinimumHeight(42)
         status_button.clicked.connect(self.open_status_window)
         layout.addWidget(status_button, alignment=Qt.AlignmentFlag.AlignHCenter)
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
@@ -852,38 +857,28 @@ class ProgramWorkflowDialog(QWidget):
         table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         table.horizontalHeader().setStretchLastSection(True)
         setattr(self, f"{action_type}_table", table)
+        # Keep the backing table for persistence/editing logic, but use the
+        # compact personnel-entry card requested for the workflow screen.
+        table.hide()
         entry_row = QHBoxLayout()
         code_input = QLineEdit()
-        code_input.setPlaceholderText("شماره پرسنلی (۹ رقم)")
+        code_input.setPlaceholderText("شماره پرسنلی (دقیقاً ۹ رقم)")
+        code_input.setMinimumWidth(150)
         code_input.setMaximumWidth(220)
         setattr(self, f"{action_type}_code_input", code_input)
         article_label = "۱۱۳" if action_type == "commendation" else "۱۱۶"
-        action_label = "تشویق" if action_type == "commendation" else "تنبیه"
-        add_button = QPushButton(f"افزودن فرد — ماده {article_label}")
+        action_label = "ثبت تشویق" if action_type == "commendation" else "ثبت تنبیه"
+        add_button = QPushButton(f"{action_label} — ماده {article_label}")
         add_button.setObjectName("primaryActionButton")
+        add_button.setMinimumHeight(36)
         add_button.clicked.connect(
             lambda _checked=False, kind=action_type: self.add_personnel_action(kind)
         )
-        entry_row.addWidget(code_input)
+        entry_row.addWidget(code_input, 1)
         entry_row.addWidget(add_button)
-        entry_row.addStretch(1)
         layout.addLayout(entry_row)
-        layout.addWidget(table)
-        buttons = QHBoxLayout()
-        edit_button = QPushButton("ویرایش مورد انتخاب‌شده")
-        edit_button.clicked.connect(
-            lambda _checked=False, kind=action_type: self.edit_personnel_action(kind)
-        )
-        delete_button = QPushButton("حذف مورد انتخاب‌شده")
-        delete_button.clicked.connect(
-            lambda _checked=False, kind=action_type: self.delete_personnel_action(kind)
-        )
-        buttons.addWidget(add_button)
-        buttons.addWidget(edit_button)
-        buttons.addWidget(delete_button)
-        buttons.addStretch(1)
-        layout.addLayout(buttons)
         box.setLayout(layout)
+        box.setMaximumWidth(420)
         return box
 
     def refresh_personnel_actions(self) -> None:
