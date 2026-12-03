@@ -488,6 +488,8 @@ class MainWindow(QMainWindow):
         # A locally styled connection card: purple styling is scoped to this card only.
         self.intranet_connection_card = QGroupBox("اتصال به سامانه")
         self.intranet_connection_card.setObjectName("intranetConnectionCard")
+        self.intranet_connection_card.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        self.intranet_connection_card.setAlignment(Qt.AlignmentFlag.AlignRight)
         connection_row = QHBoxLayout()
         connection_row.setContentsMargins(10, 18, 10, 10)
         connection_row.setSpacing(8)
@@ -626,6 +628,7 @@ class MainWindow(QMainWindow):
 
         # The step-selection panel must exist before it is added to the layout.
         self.step_selection_box = QGroupBox("بخش‌هایی که ایجنت باید ثبت کند")
+        self.step_selection_box.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self.step_selection_box.setAlignment(Qt.AlignmentFlag.AlignRight)
         step_selection_layout = QVBoxLayout()
         step_selection_layout.setContentsMargins(8, 10, 8, 8)
@@ -1608,6 +1611,7 @@ class ProgramWorkflowDialog(QWidget):
         new_program_button.clicked.connect(self.start_new_program)
         status_layout.addWidget(new_program_button)
         organization_box = QGroupBox("سازماندهی .۱")
+        organization_box.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         organization_box.setAlignment(Qt.AlignmentFlag.AlignRight)
         self.organization_box = organization_box
         organization_row = QHBoxLayout()
@@ -1653,6 +1657,7 @@ class ProgramWorkflowDialog(QWidget):
         organization_box.setLayout(organization_row)
 
         self.review_box = QGroupBox("بازبینه .۳")
+        self.review_box.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self.review_box.setAlignment(Qt.AlignmentFlag.AlignRight)
         review_layout = QVBoxLayout()
         target_entry = QHBoxLayout()
@@ -1743,6 +1748,7 @@ class ProgramWorkflowDialog(QWidget):
         self.review_box.setLayout(review_layout)
 
         self.agreements_box = QGroupBox("توافقات .۴")
+        self.agreements_box.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self.agreements_box.setAlignment(Qt.AlignmentFlag.AlignRight)
         agreements_layout = QVBoxLayout()
         self.agreements_table = QTableWidget(0, 3)
@@ -1767,6 +1773,7 @@ class ProgramWorkflowDialog(QWidget):
         )
 
         self.personnel_box = QGroupBox("گروه .۲")
+        self.personnel_box.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self.personnel_box.setAlignment(Qt.AlignmentFlag.AlignRight)
         personnel_layout = QVBoxLayout()
         personnel_entry = QHBoxLayout()
@@ -2150,6 +2157,7 @@ class ProgramWorkflowDialog(QWidget):
         self, title: str, action_type: str, article_number: int
     ) -> QGroupBox:
         box = QGroupBox(title)
+        box.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         box.setAlignment(Qt.AlignmentFlag.AlignRight)
         layout = QVBoxLayout()
         table = QTableWidget(0, 4)
