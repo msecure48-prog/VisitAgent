@@ -478,11 +478,13 @@ class MainWindow(QMainWindow):
 
     def _build_list_tab(self) -> QWidget:
         page = QWidget()
-        self.program_table = QTableWidget(0, 7)
+        self.program_table = QTableWidget(0, 8)
         self.program_table.setHorizontalHeaderLabels(
-            ["کد برنامه", "یگان بازدیدکننده", "یگان بازدیدشونده", "تاریخ شروع",
+            ["انتخاب", "کد برنامه", "یگان بازدیدکننده", "یگان بازدیدشونده", "تاریخ شروع",
              "تاریخ پایان", "نوع برنامه", "وضعیت"]
         )
+        self.program_table.setColumnWidth(0, 62)
+        self.program_table.setColumnWidth(1, 120)
         self.program_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.program_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.program_table.setSelectionMode(QTableWidget.SelectionMode.ExtendedSelection)
@@ -494,7 +496,7 @@ class MainWindow(QMainWindow):
         open_button.clicked.connect(self.open_selected_program)
         select_all_button = QPushButton("انتخاب همه")
         select_all_button.setObjectName("secondaryActionButton")
-        select_all_button.clicked.connect(self.program_table.selectAll)
+        select_all_button.clicked.connect(self.select_all_program_rows)
         delete_button = QPushButton("حذف موارد انتخاب‌شده")
         delete_button.setObjectName("dangerActionButton")
         delete_button.clicked.connect(self.delete_selected_programs)
@@ -871,7 +873,7 @@ class MainWindow(QMainWindow):
         if row < 0:
             QMessageBox.information(self, "انتخاب برنامه", "ابتدا یک برنامه را از فهرست انتخاب کنید.")
             return
-        code_item = self.program_table.item(row, 0)
+        code_item = self.program_table.item(row, 1)
         if code_item is None:
             return
         code = code_item.text()
@@ -889,18 +891,35 @@ class MainWindow(QMainWindow):
                 row["program_code"], row["visitor_unit"], row["visited_unit"],
                 row["start_date"], row["end_date"], row["program_type"], row["status"],
             )
-            for column, value in enumerate(values):
+            checkbox_item = QTableWidgetItem()
+            checkbox_item.setFlags(
+                Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable
+            )
+            checkbox_item.setCheckState(Qt.CheckState.Unchecked)
+            self.program_table.setItem(row_index, 0, checkbox_item)
+            for column, value in enumerate(values, start=1):
                 item = QTableWidgetItem(str(value or ""))
                 item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-                if column == 0:
+                if column == 1:
                     item.setData(Qt.ItemDataRole.UserRole, int(row["id"]))
                 self.program_table.setItem(row_index, column, item)
 
+    def select_all_program_rows(self) -> None:
+        """Check every saved program row for bulk actions."""
+        for row in range(self.program_table.rowCount()):
+            checkbox = self.program_table.item(row, 0)
+            if checkbox is not None:
+                checkbox.setCheckState(Qt.CheckState.Checked)
+
     def delete_selected_programs(self) -> None:
         """Delete selected local program records after an explicit confirmation."""
-        selected_rows = sorted({
-            index.row() for index in self.program_table.selectionModel().selectedRows()
-        })
+        selected_rows = [
+            row for row in range(self.program_table.rowCount())
+            if (
+                self.program_table.item(row, 0) is not None
+                and self.program_table.item(row, 0).checkState() == Qt.CheckState.Checked
+            )
+        ]
         if not selected_rows:
             QMessageBox.information(
                 self, "انتخاب پرونده",
@@ -910,7 +929,7 @@ class MainWindow(QMainWindow):
 
         selected = []
         for row_index in selected_rows:
-            item = self.program_table.item(row_index, 0)
+            item = self.program_table.item(row_index, 1)
             if item is None:
                 continue
             program_id = item.data(Qt.ItemDataRole.UserRole)
