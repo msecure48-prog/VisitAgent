@@ -632,32 +632,47 @@ class ProgramWorkflowDialog(QWidget):
         status_layout.addWidget(close_status, alignment=Qt.AlignmentFlag.AlignLeft)
         organization_box = QGroupBox("۱. سازماندهی")
         self.organization_box = organization_box
-        organization_form = QFormLayout()
+        organization_row = QHBoxLayout()
+        organization_row.setSpacing(14)
+
         self.travel_mode_input = QComboBox()
         self.travel_mode_input.addItems(["زمینی", "هوایی"])
-        self.travel_mode_input.setMaximumWidth(125)
-        self.travel_mode_input.setMinimumWidth(110)
+        self.travel_mode_input.setMinimumHeight(42)
+        self.travel_mode_input.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+
         self.supervision_days_input = QDoubleSpinBox()
         self.supervision_days_input.setRange(0.5, 365)
         self.supervision_days_input.setDecimals(1)
         self.supervision_days_input.setSingleStep(0.5)
         self.supervision_days_input.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
-        self.supervision_days_input.setMaximumWidth(125)
-        self.supervision_days_input.setMinimumWidth(110)
         self.supervision_days_input.setValue(1)
+        self.supervision_days_input.setMinimumHeight(42)
+        self.supervision_days_input.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+
         self.distance_input = QDoubleSpinBox()
         self.distance_input.setRange(0, 1000000)
         self.distance_input.setDecimals(1)
         self.distance_input.setSpecialValueText("ثبت نشده")
         self.distance_input.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
-        self.distance_input.setMaximumWidth(125)
-        self.distance_input.setMinimumWidth(110)
         self.distance_input.setValue(0)
-        organization_form.addRow("نحوه سفر:", self.travel_mode_input)
-        organization_form.addRow("مد نظارت (روز):", self.supervision_days_input)
-        organization_form.addRow("مسافت (کیلومتر):", self.distance_input)
-        organization_box.setLayout(organization_form)
-        organization_box.setMaximumWidth(360)
+        self.distance_input.setMinimumHeight(42)
+        self.distance_input.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+
+        for field_label, field_widget in (
+            ("نحوه سفر", self.travel_mode_input),
+            ("مد نظارت (روز)", self.supervision_days_input),
+            ("مسافت (کیلومتر)", self.distance_input),
+        ):
+            field_column = QVBoxLayout()
+            field_column.setSpacing(5)
+            label = QLabel(field_label)
+            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            label.setStyleSheet("font-weight: 600;")
+            field_column.addWidget(label)
+            field_column.addWidget(field_widget)
+            organization_row.addLayout(field_column, 1)
+
+        organization_box.setLayout(organization_row)
 
         self.review_box = QGroupBox("۳. بازبینی (فقط برای برنامه بازرسی)")
         review_layout = QVBoxLayout()
@@ -795,13 +810,9 @@ class ProgramWorkflowDialog(QWidget):
         right_column.addStretch(1)
 
         layout = QVBoxLayout()
-        top_sections = QHBoxLayout()
-        top_sections.setDirection(QBoxLayout.Direction.RightToLeft)
-        top_sections.setSpacing(12)
-        # Organization remains on the right; personnel cards sit opposite it.
-        top_sections.addWidget(organization_box, 1)
-        top_sections.addWidget(right_panel, 1)
-        layout.addLayout(top_sections)
+        # Full-width horizontal organization row above the personnel cards.
+        layout.addWidget(organization_box)
+        layout.addWidget(right_panel)
         layout.addWidget(self.review_box)
         layout.addWidget(self.agreements_box)
         layout.addStretch(1)
