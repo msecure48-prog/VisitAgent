@@ -619,11 +619,9 @@ class ProgramWorkflowDialog(QWidget):
         self.store = store
         self.program_id = program_id
         self.step_preferences = self.store.get_step_preferences(self.program_id)
-        self.status_dialog = QDialog(self)
-        self.status_dialog.setWindowTitle("مرحله نهایی — بررسی و اجرای ایجنت")
-        self.status_dialog.resize(850, 520)
-        status_layout = QVBoxLayout(self.status_dialog)
-        status_layout.addWidget(QLabel("وضعیت هفت مرحله را بررسی کنید. پس از آماده‌شدن اتصال سامانه اداره، اجرای عملیات از همین صفحه انجام می‌شود."))
+        self.status_page = QWidget()
+        status_layout = QVBoxLayout(self.status_page)
+        status_layout.addWidget(QLabel("مرحله نهایی: وضعیت همه بخش‌های پرونده را بررسی کنید. پس از تأیید، ایجنت برای اجرای ثبت در سامانه اداره آماده خواهد شد."))
         self.step_table = QTableWidget(0, 3)
         self.step_table.setHorizontalHeaderLabels(["مرحله", "وضعیت", "شرح / نتیجه"])
         self.step_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -649,9 +647,7 @@ class ProgramWorkflowDialog(QWidget):
         run_agent.setObjectName("primaryActionButton")
         run_agent.clicked.connect(self.run_agent)
         status_layout.addWidget(run_agent, alignment=Qt.AlignmentFlag.AlignLeft)
-        close_status = QPushButton("بازگشت به تکمیل اطلاعات")
-        close_status.clicked.connect(self.status_dialog.hide)
-        status_layout.addWidget(close_status, alignment=Qt.AlignmentFlag.AlignLeft)
+        self.final_run_button = run_agent
         organization_box = QGroupBox("۱. سازماندهی")
         self.organization_box = organization_box
         organization_row = QHBoxLayout()
@@ -830,28 +826,40 @@ class ProgramWorkflowDialog(QWidget):
         actions_row_layout.addWidget(self.commendations_box, 1)
         actions_row_layout.addWidget(self.discipline_box, 1)
 
-        layout = QVBoxLayout()
-        # Full-width horizontal organization row above the personnel cards.
-        layout.addWidget(organization_box)
-        layout.addWidget(self.personnel_box)
-        layout.addWidget(actions_row)
-        layout.addWidget(self.agreements_box)
-        self.workflow_layout = layout
-        layout.addStretch(1)
-        status_button = QPushButton("ثبت و ادامه")
-        status_button.setObjectName("primaryActionButton")
-        status_button.setMinimumHeight(42)
-        status_button.clicked.connect(self.open_review_final_window)
-        layout.addWidget(status_button, alignment=Qt.AlignmentFlag.AlignHCenter)
+        self.workflow_tabs = QTabWidget()
+        self.workflow_tabs.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+
+        stage_two_page = QWidget()
+        stage_two_layout = QVBoxLayout(stage_two_page)
+        stage_two_layout.addWidget(organization_box)
+        stage_two_layout.addWidget(self.personnel_box)
+        stage_two_layout.addWidget(actions_row)
+        stage_two_layout.addWidget(self.agreements_box)
+        stage_two_layout.addStretch(1)
+        to_review_button = QPushButton("ادامه به مرحله سوم: بازبینه")
+        to_review_button.setObjectName("primaryActionButton")
+        to_review_button.setMinimumHeight(42)
+        to_review_button.clicked.connect(self.open_review_final_window)
+        stage_two_layout.addWidget(to_review_button, alignment=Qt.AlignmentFlag.AlignHCenter)
+
+        stage_three_page = QWidget()
+        stage_three_layout = QVBoxLayout(stage_three_page)
+        stage_three_layout.addWidget(self.review_box)
+        stage_three_layout.addStretch(1)
+        to_final_button = QPushButton("ادامه به مرحله نهایی")
+        to_final_button.setObjectName("primaryActionButton")
+        to_final_button.setMinimumHeight(42)
+        to_final_button.clicked.connect(self.open_status_window)
+        stage_three_layout.addWidget(to_final_button, alignment=Qt.AlignmentFlag.AlignHCenter)
+
+        self.workflow_tabs.addTab(stage_two_page, "مرحله دوم | اطلاعات برنامه")
+        self.workflow_tabs.addTab(stage_three_page, "مرحله سوم | بازبینه")
+        self.workflow_tabs.addTab(self.status_page, "مرحله نهایی | بررسی و اجرا")
+
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
-        content_widget = QWidget()
-        content_widget.setLayout(layout)
-        scroll_area = QScrollArea()
-        scroll_area.setWidgetResizable(True)
-        scroll_area.setWidget(content_widget)
         page_layout = QVBoxLayout(self)
         page_layout.setContentsMargins(10, 10, 10, 10)
-        page_layout.addWidget(scroll_area)
+        page_layout.addWidget(self.workflow_tabs)
         saved_organization = self.store.get_organization(self.program_id)
         if saved_organization is not None:
             self.travel_mode_input.setCurrentText(saved_organization["travel_mode"])
@@ -866,47 +874,18 @@ class ProgramWorkflowDialog(QWidget):
         decorate_window(self)
 
     def open_review_final_window(self) -> None:
-        """Open the dedicated final-review page."""
+        """Navigate to stage three, which contains the review structure."""
         self.refresh()
-        dialog = getattr(self, "review_final_dialog", None)
-        if dialog is None:
-            dialog = QDialog(self)
-            self.review_final_dialog = dialog
-            dialog.setWindowTitle("نمایش بازبینه")
-            dialog.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
-            dialog.resize(1050, 760)
-            dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, False)
-            dialog_layout = QVBoxLayout(dialog)
-
-            program = self.store.get_program(self.program_id)
-            review_enabled = (
-                self.step_preferences.get("review", True)
-                and bool(program)
-                and program["program_type"] != "بازدید"
-            )
-            if review_enabled:
-                dialog_layout.addWidget(self.review_box)
-            else:
-                note = QLabel("برای این برنامه ثبت بازبینه لازم نیست.")
-                note.setWordWrap(True)
-                dialog_layout.addWidget(note)
-
-            continue_button = QPushButton("ثبت نهایی و اجرا")
-            continue_button.setObjectName("primaryActionButton")
-            continue_button.setMinimumHeight(44)
-            continue_button.clicked.connect(dialog.accept)
-            dialog_layout.addWidget(continue_button, alignment=Qt.AlignmentFlag.AlignHCenter)
-
-        if dialog.exec() == QDialog.DialogCode.Accepted:
-            self.open_status_window()
+        self.workflow_tabs.setCurrentIndex(1)
 
     def open_status_window(self) -> None:
+        """Navigate to the final status and execution tab."""
         self.refresh()
-        self.status_dialog.exec()
+        self.workflow_tabs.setCurrentIndex(2)
 
     def run_agent(self) -> None:
         answer = QMessageBox.question(
-            self.status_dialog,
+            self.status_page,
             "تأیید ارسال به سامانه اداره",
             "آیا وضعیت ثبت همه بخش‌ها را بررسی کرده‌اید و برای ارسال اطلاعات به سامانه اداره تأیید می‌کنید؟",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
@@ -915,7 +894,7 @@ class ProgramWorkflowDialog(QWidget):
         if answer != QMessageBox.StandardButton.Yes:
             return
         QMessageBox.information(
-            self.status_dialog,
+            self.status_page,
             "اتصال سامانه هنوز آماده نیست",
             "تأیید شما دریافت شد؛ اما اتصال به سامانه اداره، ورود و CAPTCHA و ثبت فرم‌ها "
             "هنوز پیاده‌سازی و آزمایش نشده است. هیچ اطلاعاتی به سامانه اداره ارسال نشد.",
