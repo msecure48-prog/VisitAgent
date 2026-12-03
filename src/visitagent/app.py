@@ -7,7 +7,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QCalendar, QDate, QLocale, QRegularExpression, QSize, Qt
+from PySide6.QtCore import QCalendar, QDate, QLocale, QRegularExpression, Qt
 from PySide6.QtGui import QAction, QTextCharFormat, QColor, QBrush, QPalette, QRegularExpressionValidator
 from PySide6.QtWidgets import (
     QApplication,
@@ -133,9 +133,6 @@ class WorkflowTabBar(QTabBar):
         for index in range(self.count()):
             option = QStyleOptionTab()
             self.initStyleOption(option, index)
-            # Always let Qt paint the complete tab first (text, shape and
-            # close-button layout). Only workflow tabs receive the yellow skin.
-            painter.drawControl(QStyle.ControlElement.CE_TabBarTab, option)
             if self.tabData(index) == "workflow-stage":
                 selected = index == self.currentIndex()
                 rect = option.rect.adjusted(1, 1, -1, -1)
@@ -144,13 +141,14 @@ class WorkflowTabBar(QTabBar):
                 painter.setBrush(QColor("#FACC15" if selected else "#FDE68A"))
                 painter.drawRoundedRect(rect, 9, 9)
                 painter.setPen(QColor("#713F12"))
-                painter.setFont(option.font)
                 painter.drawText(
                     rect.adjusted(9, 0, -9, 0),
                     Qt.AlignmentFlag.AlignCenter,
                     self.tabText(index),
                 )
                 painter.restore()
+            else:
+                painter.drawControl(QStyle.ControlElement.CE_TabBarTab, option)
 
 
 class JalaliDateEdit(QLineEdit):
