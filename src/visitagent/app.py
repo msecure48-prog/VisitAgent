@@ -574,7 +574,7 @@ class ProgramWorkflowDialog(QWidget):
         super().__init__(parent)
         self.store = store
         self.program_id = program_id
-         self.step_preferences = self.store.get_step_preferences(self.program_id)
+        self.step_preferences = self.store.get_step_preferences(self.program_id)
         self.progress_label = QLabel()
         self.progress_label.setObjectName("workflowProgressLabel")
         self.step_table = QTableWidget(0, 3)
