@@ -160,6 +160,8 @@ class MainWindow(QMainWindow):
         heading = QLabel("عامل ثبت برنامه‌های بازدید و بازرسی")
         heading.setObjectName("appTitle")
         self.tabs = QTabWidget()
+        self.tabs.setTabsClosable(True)
+        self.tabs.tabCloseRequested.connect(self._close_tab)
         self.tabs.addTab(self._build_entry_tab(), "ثبت برنامه")
         self.saved_programs_page = self._build_list_tab()
         self.reports_page = self._build_reports_tab()
@@ -455,6 +457,17 @@ class MainWindow(QMainWindow):
 
         self.refresh_programs()
         self._start_program_workflow(program_id)
+
+    def _close_tab(self, index: int) -> None:
+        """Close a tab without destroying its page object or local saved data."""
+        if index < 0 or index >= self.tabs.count():
+            return
+        page = self.tabs.widget(index)
+        self.tabs.removeTab(index)
+        # Keep the page alive: its data is stored locally and the workflow can
+        # recreate its tabs when the saved program is opened again.
+        if page is not None:
+            page.setParent(None)
 
     def _start_program_workflow(self, program_id: int) -> None:
         """Show the saved program workflow as the next page inside the main window."""
