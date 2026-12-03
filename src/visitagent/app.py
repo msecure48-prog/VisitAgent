@@ -978,24 +978,9 @@ class ReviewTargetDialog(QDialog):
             imported = extract_review_items(source_path)
             if not imported:
                 raise ValueError("هیچ بندی از جدول Word شناسایی نشد.")
-            # Import is replace-on-confirm: a repeated import cannot duplicate rows.
-            answer = QMessageBox.question(
-                self, "جایگزینی بندها",
-                f"{len(imported)} بند شناسایی شد. بندهای فعلی همین بازبینه با اطلاعات فایل جایگزین شوند؟",
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                QMessageBox.StandardButton.No,
-            )
-            if answer != QMessageBox.StandardButton.Yes:
-                return
-            existing = self.store.list_review_items(self.target_id)
-            for item in existing:
-                self.store.delete_review_item(int(item["id"]))
-            for order, item in enumerate(imported, start=1):
-                self.store.add_review_item(
-                    self.target_id, str(item["item_text"]), float(item["score"]),
-                    float(item["execution_quality"]), str(item["own_rank"]),
-                    str(item["superior_rank"]), str(item["notes"]), order,
-                )
+            # Import directly without a preview/confirmation; replacement is atomic
+            # and scoped to this target, so repeated imports never duplicate rows.
+            self.store.replace_review_items(self.target_id, imported)
         except (OSError, ValueError) as exc:
             QMessageBox.warning(self, "خواندن فایل بازبینه ناموفق", str(exc))
             return
@@ -1415,10 +1400,7 @@ class ProgramWorkflowDialog(QWidget):
             self.review_date_input.setText(
                 end_date.translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
             )
-            self.review_target_combo.blockSignals(True)
-            self.review_target_combo.clear()
-            self.review_target_combo.blockSignals(False)
-            self.review_items_table.setRowCount(0)
+            self.review_targets_table.setRowCount(0)
 
         elif stage_key == "stage_three":
             self._reset_status_page()
@@ -2119,27 +2101,32 @@ class ProgramWorkflowDialog(QWidget):
 
         review_targets = self.store.list_review_targets(self.program_id)
         if review_targets and preferences.get("review", True):
-            target = review_targets[-1]
-            items = self.store.list_review_items(int(target["id"]))
-            if items:
+            target_summaries = []
+            total_items = 0
+            total_enabled = 0
+            all_targets_complete = True
+            for target in review_targets:
+                items = self.store.list_review_items(int(target["id"]))
                 enabled_count = sum(1 for item in items if bool(item["enabled"]))
-                disabled_count = len(items) - enabled_count
-                review_details = (
-                    f'بازبینه «{target["target_code"]}» با {len(items)} بند ذخیره شد؛ '
-                    f"{enabled_count} بند فعال و {disabled_count} بند غیرفعال است. "
-                    "ثبت در سامانه اداره هنوز انجام نشده است."
+                total_items += len(items)
+                total_enabled += enabled_count
+                all_targets_complete = all_targets_complete and len(items) >= 5
+                target_summaries.append(
+                    f'«{target["target_code"]}»: {len(items)} بند'
+                    f' ({enabled_count} فعال)'
                 )
-                if len(items) >= 5:
-                    mark_saved("review", review_details)
-                else:
-                    # Fewer than five checklist items are saved progress, not
-                    # a completed review step. Keep refresh non-blocking.
-                    self.store.update_step(
-                        self.program_id,
-                        "review",
-                        "in_progress",
-                        review_details + " برای تکمیل مرحله حداقل پنج بند لازم است.",
-                    )
+            review_details = (
+                f"{len(review_targets)} بازبینه و {total_items} بند ذخیره شد؛ "
+                + "؛ ".join(target_summaries)
+                + "؛ ثبت در سامانه اداره هنوز انجام نشده است."
+            )
+            if all_targets_complete:
+                mark_saved("review", review_details)
+            else:
+                self.store.update_step(
+                    self.program_id, "review", "in_progress",
+                    review_details + " برای تکمیل، هر بازبینه باید حداقل پنج بند داشته باشد.",
+                )
 
         report_files = self.store.list_source_files(self.program_id, "report")
         if report_files and preferences.get("report", True):
@@ -2190,12 +2177,19 @@ class ProgramWorkflowDialog(QWidget):
 
         targets = self.store.list_review_targets(self.program_id)
         if targets:
-            items = self.store.list_review_items(int(targets[-1]["id"]))
-            if items:
+            total_items = 0
+            total_enabled = 0
+            target_details = []
+            for target in targets:
+                items = self.store.list_review_items(int(target["id"]))
                 enabled = sum(1 for item in items if bool(item["enabled"]))
-                summaries["review"] = (
-                    f"{len(items)} بند بازبینه ثبت شده؛ {enabled} بند فعال است."
-                )
+                total_items += len(items)
+                total_enabled += enabled
+                target_details.append(f'{target["target_code"]}: {len(items)} بند')
+            summaries["review"] = (
+                f"{len(targets)} بازبینه؛ {total_items} بند در مجموع، "
+                f"{total_enabled} بند فعال؛ " + "، ".join(target_details)
+            )
 
         reports = self.store.list_source_files(self.program_id, "report")
         if reports:
