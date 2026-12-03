@@ -755,6 +755,11 @@ class ProgramWorkflowDialog(QWidget):
         delete_review_item.setObjectName("dangerActionButton")
         delete_review_item.clicked.connect(self.delete_review_item)
         review_actions.addWidget(delete_review_item)
+        to_final_button = QPushButton("ادامه به مرحله نهایی")
+        to_final_button.setObjectName("primaryActionButton")
+        to_final_button.setMinimumHeight(40)
+        to_final_button.clicked.connect(self.open_status_window)
+        review_actions.addWidget(to_final_button)
         review_actions.addStretch(1)
         review_layout.addLayout(review_actions)
         self.review_box.setLayout(review_layout)
@@ -860,11 +865,6 @@ class ProgramWorkflowDialog(QWidget):
             stage_three_layout = QVBoxLayout(stage_three_page)
             stage_three_layout.addWidget(self.review_box)
             stage_three_layout.addStretch(1)
-            to_final_button = QPushButton("ادامه به مرحله نهایی")
-            to_final_button.setObjectName("primaryActionButton")
-            to_final_button.setMinimumHeight(42)
-            to_final_button.clicked.connect(self.open_status_window)
-            stage_three_layout.addWidget(to_final_button, alignment=Qt.AlignmentFlag.AlignHCenter)
             self.review_stage_page = stage_three_page
             self.workflow_tabs.addTab(stage_three_page, "مرحله سوم | بازبینه")
         else:
