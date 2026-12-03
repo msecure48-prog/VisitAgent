@@ -1054,16 +1054,23 @@ class ProgramWorkflowDialog(QWidget):
                 self.main_stage_pages.append(page)
             self._install_tab_close_button(main_tabs.indexOf(page))
 
-        # Explicitly activate the page by index. This also forces the stacked
-        # widget to display the newly inserted page instead of only highlighting
-        # its tab header.
+        # Activate the actual page widget (not only its tab label) and flush
+        # the Qt event queue so the user sees the next stage immediately.
         target_index = main_tabs.indexOf(page)
         if target_index >= 0:
-            main_tabs.setCurrentIndex(target_index)
-            page.show()
-            page.raise_()
+            main_tabs.setCurrentWidget(page)
+            page.setVisible(True)
+            main_tabs.widget(target_index).setFocus()
             main_tabs.widget(target_index).updateGeometry()
             main_tabs.update()
+            QApplication.processEvents()
+        else:
+            # Defensive fallback: if the page could not be transferred to the
+            # main tab widget, keep navigation working inside the workflow tabs.
+            inner_index = self.workflow_tabs.indexOf(page)
+            if inner_index >= 0:
+                self.workflow_tabs.setCurrentIndex(inner_index)
+                QApplication.processEvents()
 
 
     def open_review_final_window(self) -> None:
