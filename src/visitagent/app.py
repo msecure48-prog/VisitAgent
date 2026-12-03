@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QCalendar, QDate, QLocale, QRegularExpression, Qt
-from PySide6.QtGui import QAction, QTextCharFormat, QColor, QRegularExpressionValidator, QPalette
+from PySide6.QtGui import QAction, QTextCharFormat, QColor, QRegularExpressionValidator
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -61,13 +61,21 @@ class WorkflowTabBar(QTabBar):
             option = QStyleOptionTab()
             self.initStyleOption(option, index)
             if self.tabData(index) == "workflow-stage":
-                option.palette.setColor(QPalette.ColorRole.Button, QColor("#FDE68A"))
-                option.palette.setColor(QPalette.ColorRole.Window, QColor("#FDE68A"))
-                option.palette.setColor(QPalette.ColorRole.ButtonText, QColor("#713F12"))
-                option.palette.setColor(QPalette.ColorRole.WindowText, QColor("#713F12"))
-                if index == self.currentIndex():
-                    option.palette.setColor(QPalette.ColorRole.Highlight, QColor("#FACC15"))
-            painter.drawControl(QStyle.ControlElement.CE_TabBarTab, option)
+                selected = index == self.currentIndex()
+                rect = option.rect.adjusted(1, 1, -1, -1)
+                painter.save()
+                painter.setPen(QColor("#D97706" if selected else "#EAB308"))
+                painter.setBrush(QColor("#FACC15" if selected else "#FDE68A"))
+                painter.drawRoundedRect(rect, 9, 9)
+                painter.setPen(QColor("#713F12"))
+                painter.drawText(
+                    rect.adjusted(9, 0, -9, 0),
+                    Qt.AlignmentFlag.AlignCenter,
+                    self.tabText(index),
+                )
+                painter.restore()
+            else:
+                painter.drawControl(QStyle.ControlElement.CE_TabBarTab, option)
 
 
 class JalaliDateEdit(QLineEdit):
