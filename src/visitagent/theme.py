@@ -12,41 +12,35 @@ QLabel#appTitle {
  background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #1746A2,stop:0.52 #2563EB,stop:1 #0E9F9A);
 }
 QTabWidget::pane {
- background:#FFFFFF; border:1px solid #DCE5F0; border-radius:16px;
- padding:12px; top:-1px;
+ background:#FFFFFF; border:1px solid #DCE5F0; border-radius:14px;
+ padding:10px; top:-1px;
 }
-QTabWidget::tab-bar { left:8px; }
-QTabBar {
- background:transparent; qproperty-drawBase:0;
-}
+QTabWidget::tab-bar { left:5px; }
+QTabBar { background:transparent; qproperty-drawBase:0; }
 QTabBar::tab {
- background:#E8EEF8; color:#52627A; border:1px solid #D9E3F1;
- border-bottom:3px solid transparent; border-radius:11px;
- padding:10px 18px; margin:4px 4px 8px; min-width:112px;
- min-height:22px; font-weight:750;
+ background:#F0F4FA; color:#52627A; border:1px solid #DCE5F0;
+ border-radius:9px; padding:7px 12px; margin:3px 3px 7px;
+ min-width:72px; min-height:20px; font-weight:700;
 }
 QTabBar::tab:hover {
- background:#DCEAFE; color:#1D4ED8; border-color:#B8D0F5;
+ background:#E4EEFF; color:#1D4ED8; border-color:#B8D0F5;
 }
 QTabBar::tab:selected {
- color:white;
- background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #2563EB,stop:1 #0E9F9A);
- border:1px solid #2563EB; border-bottom:3px solid #0E7490;
+ color:#FFFFFF;
+ background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #2458C6,stop:1 #087F8C);
+ border:1px solid #1D65B8;
 }
-QTabBar::close-button {
- subcontrol-position:right; subcontrol-origin:padding;
- width:17px; height:17px; margin-left:7px; border-radius:8px;
- background:rgba(100,116,139,35);
+QPushButton#tabCloseButton {
+ background:rgba(100,116,139,22); color:#64748B;
+ border:1px solid rgba(148,163,184,55); border-radius:10px;
+ padding:0; min-width:20px; max-width:20px; min-height:20px; max-height:20px;
+ font-size:14pt; font-weight:500;
 }
-QTabBar::close-button:hover {
- background:#FEE2E2; border:1px solid #FCA5A5;
+QPushButton#tabCloseButton:hover {
+ background:#FEE2E2; color:#C62828; border:1px solid #FCA5A5;
 }
-QTabBar::close-button:pressed { background:#FECACA; }
-QTabBar::tab:selected QTabBar::close-button {
- background:rgba(255,255,255,48);
-}
-QTabBar::tab:selected QTabBar::close-button:hover {
- background:#FFFFFF; border:1px solid #FFFFFF;
+QPushButton#tabCloseButton:pressed {
+ background:#FECACA; color:#991B1B; border:1px solid #F87171;
 }
 QGroupBox {
  background:#FFFFFF; border:1px solid #DCE5F0; border-radius:15px;
