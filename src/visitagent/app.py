@@ -378,9 +378,15 @@ class MainWindow(QMainWindow):
         )
         description.setWordWrap(True)
         layout.addWidget(description)
-        self.report_panel = ReportDialog(self.store, page)
-        layout.addWidget(self.report_panel, 1)
         page.setLayout(layout)
+        self.report_panel = ReportDialog(self.store)
+        self.report_panel.setParent(page)
+        self.report_panel.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
+        )
+        self.report_panel.setMinimumHeight(520)
+        layout.addWidget(self.report_panel, 1)
+        self.report_panel.show()
         return page
 
     def _build_entry_tab(self) -> QWidget:
