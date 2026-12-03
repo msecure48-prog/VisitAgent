@@ -61,6 +61,11 @@ class JalaliDateEdit(QLineEdit):
         if value:
             self.setText(value.translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")))
 
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.open_calendar()
+        super().mousePressEvent(event)
+
     def text(self) -> str:
         """Return ASCII digits for storage and validation, regardless of display language."""
         value = super().text().translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789"))
