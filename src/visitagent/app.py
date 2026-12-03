@@ -230,12 +230,6 @@ class MainWindow(QMainWindow):
 
         self.program_type_input = QComboBox()
         self.program_type_input.addItems(["بازدید", "بازرسی"])
-        self.inspection_type_input = QComboBox()
-        self.inspection_type_input.setEditable(True)
-        self.inspection_type_input.addItem("")
-        self.inspection_type_input.setCurrentText("")
-        self.inspection_type_input.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-
         # Build the program form before placing it in the page layout.
         form.addRow("کد برنامه:", self.code_input)
         form.addRow("یگان بازدیدکننده:", self.visitor_input)
@@ -243,7 +237,39 @@ class MainWindow(QMainWindow):
         form.addRow("تاریخ شروع:", self.start_date_input)
         form.addRow("تاریخ پایان:", self.end_date_input)
         form.addRow("نوع برنامه:", self.program_type_input)
-        form.addRow("نوع بازدید / بازرسی:", self.inspection_type_input)
+
+        # Three compact file rows directly below the program fields.
+        self.pending_source_files: dict[str, Path | None] = {
+            "review": None, "agreement": None, "report": None,
+        }
+        self.pending_source_program_id: int | None = None
+        self.source_file_labels: dict[str, QLineEdit] = {}
+        self.source_file_buttons: dict[str, QPushButton] = {}
+        source_file_specs = [
+            ("review", "انتخاب فایل بازبینه"),
+            ("agreement", "انتخاب فایل توافقات"),
+            ("report", "انتخاب فایل گزارش نهایی"),
+        ]
+        for key, title in source_file_specs:
+            row = QWidget()
+            row_layout = QHBoxLayout(row)
+            row_layout.setContentsMargins(0, 0, 0, 0)
+            row_layout.setSpacing(6)
+            file_name = QLineEdit()
+            file_name.setReadOnly(True)
+            file_name.setPlaceholderText("فایلی انتخاب نشده است")
+            file_name.setObjectName("sourceFileName")
+            choose_button = QPushButton("انتخاب فایل")
+            choose_button.setObjectName("secondaryActionButton")
+            choose_button.setFixedWidth(112)
+            choose_button.clicked.connect(
+                lambda _checked=False, file_key=key: self.select_source_file(file_key)
+            )
+            row_layout.addWidget(file_name, 1)
+            row_layout.addWidget(choose_button)
+            form.addRow(title + ":", row)
+            self.source_file_labels[key] = file_name
+            self.source_file_buttons[key] = choose_button
 
         # The step-selection panel must exist before it is added to the layout.
         self.step_selection_box = QGroupBox("بخش‌هایی که ایجنت باید ثبت کند")
@@ -258,42 +284,6 @@ class MainWindow(QMainWindow):
             step_selection_layout.addWidget(check)
         self.step_selection_box.setLayout(step_selection_layout)
         self.step_selection_box.setMaximumWidth(260)
-
-        self.pending_source_files: dict[str, Path | None] = {
-            "review": None, "agreement": None, "report": None,
-        }
-        self.pending_source_program_id: int | None = None
-        self.source_file_labels: dict[str, QLabel] = {}
-        self.source_file_buttons: dict[str, QPushButton] = {}
-        self.initial_reports_box = QGroupBox("فایل‌های موردنیاز برنامه")
-        source_files_layout = QVBoxLayout()
-        source_files_layout.setContentsMargins(8, 12, 8, 8)
-        source_files_layout.setSpacing(7)
-        source_file_specs = [
-            ("review", "۱. فایل بازبینی", "فقط فایل Word؛ برای استخراج توضیحات و نمرات در مرحله بازبینی"),
-            ("agreement", "۲. فایل توافقات", "فقط فایل Word؛ برای استخراج شرح توافق‌ها در مرحله توافقات"),
-            ("report", "۳. گزارش نهایی", "فایل اصلی بدون خواندن یا تغییر محتوا، برای مرحله گزارش"),
-        ]
-        for key, title, note in source_file_specs:
-            file_box = QGroupBox(title)
-            file_layout = QVBoxLayout()
-            file_layout.setContentsMargins(7, 7, 7, 7)
-            file_layout.setSpacing(4)
-            note_label = QLabel(note)
-            note_label.setWordWrap(True)
-            file_name_label = QLabel("هنوز فایلی انتخاب نشده است")
-            file_name_label.setObjectName("sourceFileName")
-            choose_button = QPushButton("انتخاب فایل از ویندوز")
-            choose_button.setObjectName("secondaryActionButton")
-            choose_button.clicked.connect(lambda _checked=False, file_key=key: self.select_source_file(file_key))
-            file_layout.addWidget(note_label)
-            file_layout.addWidget(file_name_label)
-            file_layout.addWidget(choose_button, alignment=Qt.AlignmentFlag.AlignRight)
-            file_box.setLayout(file_layout)
-            source_files_layout.addWidget(file_box)
-            self.source_file_labels[key] = file_name_label
-            self.source_file_buttons[key] = choose_button
-        self.initial_reports_box.setLayout(source_files_layout)
 
         hint = QLabel(
             "تاریخ‌ها را به شکل سال/ماه/روز وارد کنید. فهرست گزینه‌های رسمی سامانه در مرحله اتصال "
@@ -310,11 +300,10 @@ class MainWindow(QMainWindow):
         for field in (
             self.code_input, self.visitor_input, self.visited_input,
             self.start_date_input, self.end_date_input,
-            self.program_type_input, self.inspection_type_input,
+            self.program_type_input,
         ):
             field.setMaximumWidth(430)
         form_column_layout.addLayout(form)
-        form_column_layout.addWidget(self.initial_reports_box)
         form_column_layout.addWidget(hint)
         form_column_layout.addWidget(save_button, alignment=Qt.AlignmentFlag.AlignRight)
         form_column_layout.addStretch(1)
@@ -383,7 +372,7 @@ class MainWindow(QMainWindow):
         start_date = self.start_date_input.text().strip()
         end_date = self.end_date_input.text().strip()
         program_type = self.program_type_input.currentText().strip()
-        inspection_type = self.inspection_type_input.currentText().strip()
+        inspection_type = ""
 
         required = {
             "کد برنامه": code,
@@ -391,7 +380,6 @@ class MainWindow(QMainWindow):
             "یگان بازدیدشونده": visited,
             "تاریخ شروع": start_date,
             "تاریخ پایان": end_date,
-            "نوع بازدید / بازرسی": inspection_type,
         }
         missing = [label for label, value in required.items() if not value]
         if missing:
@@ -456,12 +444,11 @@ class MainWindow(QMainWindow):
             self.start_date_input, self.end_date_input,
         ):
             field.clear()
-        self.inspection_type_input.setCurrentText("")
         for key, check in self.step_selection_checks.items():
             check.setChecked(key not in {"commendations", "discipline"})
         for key in self.pending_source_files:
             self.pending_source_files[key] = None
-            self.source_file_labels[key].setText("هنوز فایلی انتخاب نشده است")
+            self.source_file_labels[key].clear()
 
     def select_source_file(self, category: str) -> None:
         """Choose or replace the single source file assigned to a workflow stage."""
@@ -485,7 +472,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "نوع فایل نامعتبر", "این نوع فایل برای گزارش نهایی پشتیبانی نمی‌شود.")
             return
         self.pending_source_files[category] = path
-        self.source_file_labels[category].setText(f"فایل انتخاب‌شده: {path.name}")
+        self.source_file_labels[category].setText(path.name)
 
     def _store_initial_source_files(self, program_id: int) -> list[str]:
         """Copy the three optional source files locally; never parse the final report."""
