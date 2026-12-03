@@ -91,6 +91,7 @@ CREATE TABLE IF NOT EXISTS review_items (
     superior_rank TEXT NOT NULL DEFAULT '',
     notes TEXT NOT NULL DEFAULT '',
     item_order INTEGER NOT NULL DEFAULT 0,
+    enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0, 1)),
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_review_targets_program ON review_targets(program_id);
@@ -142,6 +143,13 @@ class LocalStore:
     def initialize(self) -> None:
         with self.connect() as connection:
             connection.executescript(SCHEMA)
+            review_columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(review_items)")
+            }
+            if "enabled" not in review_columns:
+                connection.execute(
+                    "ALTER TABLE review_items ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1"
+                )
             # Existing local program records receive the agreed default selection.
             connection.execute(
                 """INSERT OR IGNORE INTO program_step_preferences
@@ -561,7 +569,7 @@ class LocalStore:
         with self.connect() as connection:
             return connection.execute(
                 """SELECT id, item_text, score, execution_quality, own_rank,
-                          superior_rank, notes, item_order
+                          superior_rank, notes, item_order, enabled
                    FROM review_items WHERE target_id = ?
                    ORDER BY item_order, id""",
                 (target_id,),
@@ -587,6 +595,16 @@ class LocalStore:
                    WHERE id = ?""",
                 (text_value, score, execution_quality, own_rank.strip(),
                  superior_rank.strip(), notes.strip(), item_id),
+            )
+            if cursor.rowcount == 0:
+                raise ValueError("Review item was not found.")
+
+    def set_review_item_enabled(self, item_id: int, enabled: bool) -> None:
+        """Enable or disable a review row without changing its original position."""
+        with self.connect() as connection:
+            cursor = connection.execute(
+                "UPDATE review_items SET enabled = ? WHERE id = ?",
+                (int(enabled), item_id),
             )
             if cursor.rowcount == 0:
                 raise ValueError("Review item was not found.")
