@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QCalendar, QDate, QLocale, QRegularExpression, Qt
-from PySide6.QtGui import QAction, QTextCharFormat, QColor, QBrush, QRegularExpressionValidator
+from PySide6.QtGui import QAction, QTextCharFormat, QColor, QBrush, QPalette, QRegularExpressionValidator
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -36,6 +36,8 @@ from PySide6.QtWidgets import (
     QStylePainter,
     QStyleOptionTab,
     QStyle,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
     QTableWidget,
     QTableWidgetItem,
     QTextEdit,
@@ -50,6 +52,64 @@ from visitagent.storage import LocalStore, WORKFLOW_STEPS
 from visitagent.document_reader import extract_agreement_descriptions, extract_review_items
 from visitagent.reports import ReportDialog
 from visitagent.theme import apply_application_theme, decorate_window
+
+
+class ReviewRowDelegate(QStyledItemDelegate):
+    """Render disabled review rows with a guaranteed deep-red/white palette."""
+
+    DISABLED_ROW_ROLE = int(Qt.ItemDataRole.UserRole) + 1
+    DISABLED_BACKGROUND = QColor("#C00000")
+    DISABLED_FOREGROUND = QColor("#FFFFFF")
+    NORMAL_BACKGROUND = QColor("#FFFFFF")
+    NORMAL_FOREGROUND = QColor("#26364F")
+
+    def paint(self, painter, option, index) -> None:
+        disabled = bool(index.data(self.DISABLED_ROW_ROLE))
+        background = self.DISABLED_BACKGROUND if disabled else self.NORMAL_BACKGROUND
+        foreground = self.DISABLED_FOREGROUND if disabled else self.NORMAL_FOREGROUND
+
+        painter.save()
+        painter.fillRect(option.rect, background)
+
+        if index.column() == 0:
+            # Keep Qt's native checkbox drawing, but give it the same explicit
+            # row palette and remove selection/hover states that can hide it.
+            checkbox_option = QStyleOptionViewItem(option)
+            checkbox_option.backgroundBrush = QBrush(background)
+            palette = checkbox_option.palette
+            for role in (
+                QPalette.ColorRole.Text,
+                QPalette.ColorRole.WindowText,
+                QPalette.ColorRole.ButtonText,
+                QPalette.ColorRole.HighlightedText,
+            ):
+                palette.setColor(role, foreground)
+            palette.setColor(QPalette.ColorRole.Base, background)
+            palette.setColor(QPalette.ColorRole.Window, background)
+            palette.setColor(QPalette.ColorRole.AlternateBase, background)
+            palette.setColor(QPalette.ColorRole.Highlight, background)
+            checkbox_option.palette = palette
+            checkbox_option.state &= ~QStyle.StateFlag.State_Selected
+            checkbox_option.state &= ~QStyle.StateFlag.State_MouseOver
+            super().paint(painter, checkbox_option, index)
+        else:
+            # Draw text ourselves so the application-wide QSS cannot replace
+            # the white foreground on a disabled row.
+            painter.setFont(option.font)
+            painter.setPen(foreground)
+            alignment = index.data(Qt.ItemDataRole.TextAlignmentRole)
+            if alignment is None:
+                alignment = int(
+                    Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+                )
+            text_rect = option.rect.adjusted(8, 2, -8, -2)
+            painter.drawText(
+                text_rect,
+                Qt.AlignmentFlag(alignment),
+                str(index.data(Qt.ItemDataRole.DisplayRole) or ""),
+            )
+
+        painter.restore()
 
 
 class WorkflowTabBar(QTabBar):
@@ -981,6 +1041,9 @@ class ProgramWorkflowDialog(QWidget):
         # explicit red/white colors of disabled rows.
         self.review_items_table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
         self.review_items_table.setAlternatingRowColors(False)
+        self.review_items_table.setItemDelegate(
+            ReviewRowDelegate(self.review_items_table)
+        )
         self.review_items_table.setEditTriggers(
             QTableWidget.EditTrigger.DoubleClicked | QTableWidget.EditTrigger.EditKeyPressed
         )
@@ -1605,25 +1668,18 @@ class ProgramWorkflowDialog(QWidget):
         self.review_items_table.blockSignals(False)
 
     def _apply_review_row_state(self, row_index: int, enabled: bool) -> None:
-        """Paint disabled review rows deep red with readable white text."""
+        """Set a dedicated model role consumed by ReviewRowDelegate."""
         if row_index < 0 or row_index >= self.review_items_table.rowCount():
             return
 
-        # A checked checkbox means the row is disabled. Store explicit brushes
-        # in the model roles; these take precedence over the table's normal
-        # alternating/background palette.
-        background = QBrush(QColor("#C00000")) if not enabled else QBrush(QColor("#FFFFFF"))
-        foreground = QBrush(QColor("#FFFFFF")) if not enabled else QBrush(QColor("#26364F"))
-
+        # A checked checkbox means disabled. The delegate paints all cells
+        # itself: saturated red background and white text, independent of QSS.
+        disabled = not enabled
         for column in range(self.review_items_table.columnCount()):
             cell = self.review_items_table.item(row_index, column)
-            if cell is None:
-                continue
-            cell.setData(Qt.ItemDataRole.BackgroundRole, background)
-            cell.setData(Qt.ItemDataRole.ForegroundRole, foreground)
+            if cell is not None:
+                cell.setData(ReviewRowDelegate.DISABLED_ROW_ROLE, disabled)
 
-        # NoSelection is set on this table so the native selection palette
-        # cannot repaint white text on a white/blue selected-cell background.
         self.review_items_table.clearSelection()
         self.review_items_table.setRowHeight(row_index, 36)
         self.review_items_table.viewport().update()
