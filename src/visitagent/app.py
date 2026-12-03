@@ -744,6 +744,7 @@ class ProgramWorkflowDialog(QWidget):
         )
         self.review_items_table.horizontalHeader().setStretchLastSection(True)
         self.review_items_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.review_items_table.setToolTip("برای ویرایش متن بند، نمره، کیفیت، رده‌ها و توضیحات، روی ردیف موردنظر دوبار کلیک کنید.")
         self.review_items_table.itemChanged.connect(self.on_review_item_toggled)
         self.review_items_table.cellClicked.connect(self.show_review_cell_text)
         self.review_items_table.cellDoubleClicked.connect(
@@ -1190,6 +1191,8 @@ class ProgramWorkflowDialog(QWidget):
                 Qt.CheckState.Checked if not enabled else Qt.CheckState.Unchecked
             )
             checkbox.setData(Qt.ItemDataRole.UserRole, int(row["id"]))
+            if not enabled:
+                checkbox.setBackground(QColor("#FFF0F1"))
             self.review_items_table.setItem(row_index, 0, checkbox)
             values = (
                 row["item_order"], row["item_text"], row["score"],
@@ -1200,7 +1203,8 @@ class ProgramWorkflowDialog(QWidget):
                 if offset == 2:
                     cell.setData(Qt.ItemDataRole.UserRole, int(row["id"]))
                 if not enabled:
-                    cell.setForeground(QColor("#888888"))
+                    cell.setForeground(QColor("#8F3F49"))
+                    cell.setBackground(QColor("#FFF0F1"))
                 self.review_items_table.setItem(row_index, offset, cell)
         self.review_items_table.blockSignals(False)
 
@@ -1218,11 +1222,14 @@ class ProgramWorkflowDialog(QWidget):
             self.refresh_review_items()
             return
         row_index = checkbox.row()
-        color = QColor("#222222") if enabled else QColor("#888888")
+        foreground = QColor("#222222") if enabled else QColor("#8F3F49")
+        background = QColor("#FFFFFF") if enabled else QColor("#FFF0F1")
+        checkbox.setBackground(background)
         for column in range(1, self.review_items_table.columnCount()):
             cell = self.review_items_table.item(row_index, column)
             if cell is not None:
-                cell.setForeground(color)
+                cell.setForeground(foreground)
+                cell.setBackground(background)
 
     def show_review_cell_text(self, row: int, column: int) -> None:
         if column not in (2, 7):
