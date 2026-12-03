@@ -79,6 +79,38 @@ QCheckBox::indicator:checked {
  background:#16A36A; border:2px solid #128457;
 }
 QCheckBox:disabled { color:#9AA8BA; }
+QDialog#jalaliCalendarDialog {
+ background:#F4F8FF; border:1px solid #B9D0F4; border-radius:14px;
+}
+QLabel#calendarTitle {
+ color:#1D4ED8; background:#E7F0FF; border-radius:9px;
+ padding:8px; font-size:11pt; font-weight:800;
+}
+QCalendarWidget {
+ background:#FFFFFF; border:1px solid #D7E4F5; border-radius:10px;
+}
+QCalendarWidget QToolButton {
+ color:white; background:#2563EB; border:0; border-radius:6px;
+ padding:5px; margin:3px; font-weight:700;
+}
+QCalendarWidget QToolButton:hover { background:#0E9F9A; }
+QCalendarWidget QMenu {
+ background:white; color:#24324A; border:1px solid #CBD7E7;
+}
+QCalendarWidget QSpinBox {
+ color:#1E40AF; background:#EFF6FF; border:1px solid #CBD7E7;
+ border-radius:5px; padding:3px;
+}
+QCalendarWidget QAbstractItemView {
+ color:#26364F; background:white; selection-background-color:#2563EB;
+ selection-color:white; outline:0; font-size:10pt;
+}
+QPushButton#calendarTodayButton { background:#0891B2; }
+QPushButton#calendarTodayButton:hover { background:#0E7490; }
+QPushButton#calendarConfirmButton { background:#16A36A; }
+QPushButton#calendarConfirmButton:hover { background:#128457; }
+QPushButton#calendarCancelButton { background:#E5EAF2; color:#475569; }
+QPushButton#calendarCancelButton:hover { background:#D6DFEC; }
 QScrollArea { background:transparent; border:0; }
 QScrollArea > QWidget > QWidget { background:transparent; }
 QTableWidget,QTableView {
