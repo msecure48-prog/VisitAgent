@@ -743,13 +743,11 @@ class ProgramWorkflowDialog(QWidget):
             ["غیرفعال", "ردیف", "متن بند", "نمره", "کیفیت", "رده خودی", "رده مافوق", "توضیحات"]
         )
         self.review_items_table.horizontalHeader().setStretchLastSection(True)
-        self.review_items_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.review_items_table.setToolTip("برای ویرایش متن بند، نمره، کیفیت، رده‌ها و توضیحات، روی ردیف موردنظر دوبار کلیک کنید.")
-        self.review_items_table.itemChanged.connect(self.on_review_item_toggled)
-        self.review_items_table.cellClicked.connect(self.show_review_cell_text)
-        self.review_items_table.cellDoubleClicked.connect(
-            lambda _row, _column: self.edit_review_item()
+        self.review_items_table.setEditTriggers(
+            QTableWidget.EditTrigger.DoubleClicked | QTableWidget.EditTrigger.EditKeyPressed
         )
+        self.review_items_table.setToolTip("برای ویرایش مستقیم، روی متن بند، نمره، کیفیت، رده‌ها یا توضیحات دوبار کلیک کنید.")
+        self.review_items_table.itemChanged.connect(self.on_review_table_item_changed)
         review_layout.addWidget(self.review_items_table)
         review_actions = QHBoxLayout()
         delete_review_item = QPushButton("حذف بند انتخاب‌شده")
@@ -1200,6 +1198,8 @@ class ProgramWorkflowDialog(QWidget):
             )
             for offset, value in enumerate(values, start=1):
                 cell = QTableWidgetItem(str(value))
+                if offset >= 2:
+                    cell.setFlags(cell.flags() | Qt.ItemFlag.ItemIsEditable)
                 if offset == 2:
                     cell.setData(Qt.ItemDataRole.UserRole, int(row["id"]))
                 if not enabled:
@@ -1208,50 +1208,54 @@ class ProgramWorkflowDialog(QWidget):
                 self.review_items_table.setItem(row_index, offset, cell)
         self.review_items_table.blockSignals(False)
 
-    def on_review_item_toggled(self, checkbox: QTableWidgetItem) -> None:
-        if checkbox.column() != 0:
+    def on_review_table_item_changed(self, item: QTableWidgetItem) -> None:
+        if item.column() == 0:
+            item_id = item.data(Qt.ItemDataRole.UserRole)
+            if item_id is None:
+                return
+            enabled = item.checkState() != Qt.CheckState.Checked
+            try:
+                self.store.set_review_item_enabled(int(item_id), enabled)
+            except ValueError as exc:
+                QMessageBox.warning(self, "تغییر وضعیت بند ناموفق", str(exc))
+                self.refresh_review_items()
+                return
+            row_index = item.row()
+            foreground = QColor("#222222") if enabled else QColor("#8F3F49")
+            background = QColor("#FFFFFF") if enabled else QColor("#FFF0F1")
+            item.setBackground(background)
+            for column in range(1, self.review_items_table.columnCount()):
+                cell = self.review_items_table.item(row_index, column)
+                if cell is not None:
+                    cell.setForeground(foreground)
+                    cell.setBackground(background)
             return
-        item_id = checkbox.data(Qt.ItemDataRole.UserRole)
+
+        # ستون شماره ردیف فقط نمایشی است؛ سایر ستون‌های محتوایی مستقیم ذخیره می‌شوند.
+        if item.column() not in (2, 3, 4, 5, 6, 7):
+            return
+        identity_cell = self.review_items_table.item(item.row(), 2)
+        item_id = identity_cell.data(Qt.ItemDataRole.UserRole) if identity_cell else None
         if item_id is None:
             return
-        enabled = checkbox.checkState() != Qt.CheckState.Checked
+        row_values = [
+            self.review_items_table.item(item.row(), column).text()
+            for column in range(2, 8)
+        ]
         try:
-            self.store.set_review_item_enabled(int(item_id), enabled)
-        except ValueError as exc:
-            QMessageBox.warning(self, "تغییر وضعیت بند ناموفق", str(exc))
+            number_map = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩٫", "01234567890123456789.")
+            score = float(row_values[1].translate(number_map).replace(",", "."))
+            quality = float(row_values[2].translate(number_map).replace(",", "."))
+            self.store.update_review_item(
+                int(item_id), row_values[0], score, quality,
+                row_values[3], row_values[4], row_values[5],
+            )
+        except (ValueError, TypeError) as exc:
+            QMessageBox.warning(
+                self, "ویرایش بند ناموفق",
+                str(exc) or "نمره و کیفیت باید عدد معتبر باشند.",
+            )
             self.refresh_review_items()
-            return
-        row_index = checkbox.row()
-        foreground = QColor("#222222") if enabled else QColor("#8F3F49")
-        background = QColor("#FFFFFF") if enabled else QColor("#FFF0F1")
-        checkbox.setBackground(background)
-        for column in range(1, self.review_items_table.columnCount()):
-            cell = self.review_items_table.item(row_index, column)
-            if cell is not None:
-                cell.setForeground(foreground)
-                cell.setBackground(background)
-
-    def show_review_cell_text(self, row: int, column: int) -> None:
-        if column not in (2, 7):
-            return
-        cell = self.review_items_table.item(row, column)
-        if cell is None or not cell.text().strip():
-            return
-
-        title = "متن بند بازبینه" if column == 2 else "توضیحات"
-        dialog = QDialog(self)
-        dialog.setWindowTitle(title)
-        dialog.resize(520, 240)
-        layout = QVBoxLayout(dialog)
-        text_view = QTextEdit()
-        text_view.setReadOnly(True)
-        text_view.setPlainText(cell.text())
-        close_button = QPushButton("بستن")
-        close_button.clicked.connect(dialog.accept)
-        layout.addWidget(text_view)
-        layout.addWidget(close_button, alignment=Qt.AlignmentFlag.AlignLeft)
-        dialog.setLayout(layout)
-        dialog.exec()
 
     def selected_review_item_id(self) -> int | None:
         row = self.review_items_table.currentRow()
@@ -1260,54 +1264,6 @@ class ProgramWorkflowDialog(QWidget):
             return None
         item = self.review_items_table.item(row, 2)
         return int(item.data(Qt.ItemDataRole.UserRole)) if item else None
-
-    def edit_review_item(self) -> None:
-        item_id = self.selected_review_item_id()
-        if item_id is None:
-            return
-        row_index = self.review_items_table.currentRow()
-        current = [self.review_items_table.item(row_index, col).text()
-                   for col in range(2, 8)]
-        item_text, accepted = QInputDialog.getMultiLineText(
-            self, "ویرایش بند بازبینه", "متن بند:", current[0]
-        )
-        if not accepted:
-            return
-        score, accepted = QInputDialog.getDouble(
-            self, "ویرایش نمره", "نمره (۰ تا ۱۰۰):",
-            float(current[1]), 0, 100, 2
-        )
-        if not accepted:
-            return
-        quality, accepted = QInputDialog.getDouble(
-            self, "ویرایش کیفیت اجرا", "کیفیت اجرا (۰ تا ۴):",
-            float(current[2]), 0, 4, 2
-        )
-        if not accepted:
-            return
-        own_rank, accepted = QInputDialog.getText(
-            self, "ویرایش رده خودی", "رده خودی:", text=current[3]
-        )
-        if not accepted:
-            return
-        superior_rank, accepted = QInputDialog.getText(
-            self, "ویرایش رده مافوق", "رده مافوق:", text=current[4]
-        )
-        if not accepted:
-            return
-        notes, accepted = QInputDialog.getMultiLineText(
-            self, "ویرایش توضیحات", "توضیحات:", current[5]
-        )
-        if not accepted:
-            return
-        try:
-            self.store.update_review_item(
-                item_id, item_text, score, quality, own_rank, superior_rank, notes
-            )
-        except ValueError as exc:
-            QMessageBox.warning(self, "ویرایش بند ناموفق", str(exc))
-            return
-        self.refresh_review_items()
 
     def delete_review_item(self) -> None:
         item_id = self.selected_review_item_id()
