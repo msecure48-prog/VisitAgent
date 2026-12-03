@@ -155,23 +155,17 @@ class MainWindow(QMainWindow):
         self.pending_report_paths: list[Path] = []
         self.pending_report_program_id: int | None = None
         self.step_selection_box = QGroupBox("بخش‌های قابل ثبت توسط ایجنت")
-        selection_layout = QGridLayout()
-        selection_layout.setContentsMargins(10, 16, 10, 10)
-        selection_layout.setHorizontalSpacing(8)
-        selection_layout.setVerticalSpacing(8)
+        selection_layout = QVBoxLayout()
+        selection_layout.setContentsMargins(8, 14, 8, 8)
+        selection_layout.setSpacing(5)
         self.step_selection_checks: dict[str, QCheckBox] = {}
-        for index, (key, title) in enumerate(WORKFLOW_STEPS):
+        for key, title in WORKFLOW_STEPS:
             check = QCheckBox(title)
             check.setObjectName("workflowStepCheck")
-            check.setMinimumHeight(42)
+            check.setMinimumHeight(25)
             check.setChecked(key not in {"commendations", "discipline"})
             self.step_selection_checks[key] = check
-            selection_layout.addWidget(check, index // 2, index % 2)
-        selection_hint = QLabel(
-            "بخش‌های بدون تیک توسط ایجنت رد می‌شوند. انتخاب‌ها برای همین برنامه ذخیره خواهند شد."
-        )
-        selection_hint.setWordWrap(True)
-        selection_layout.addWidget(selection_hint, (len(WORKFLOW_STEPS) + 1) // 2, 0, 1, 2)
+            selection_layout.addWidget(check)
         self.step_selection_box.setLayout(selection_layout)
 
         form.addRow("کد برنامه:", self.code_input)
@@ -232,7 +226,7 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(4, 4, 4, 4)
         layout.setSpacing(14)
         layout.addWidget(form_column, 3)
-        layout.addWidget(self.step_selection_box, 2)
+        layout.addWidget(self.step_selection_box, 2, alignment=Qt.AlignmentFlag.AlignTop)
         page.setLayout(layout)
         return page
 
