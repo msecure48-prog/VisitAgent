@@ -94,6 +94,19 @@ QCheckBox#workflowStepCheck::indicator {
 QCheckBox#workflowStepCheck:hover {
  background:#EAF1FF; border-color:#8CB2F2;
 }
+QCheckBox#reviewDisableCheck {
+ background:transparent; padding:2px; spacing:0;
+}
+QCheckBox#reviewDisableCheck::indicator {
+ width:21px; height:21px; min-width:21px; min-height:21px;
+ border:2px solid #8296B1; border-radius:6px; background:#FFFFFF;
+}
+QCheckBox#reviewDisableCheck::indicator:hover {
+ border:2px solid #D62839; background:#FFF1F2;
+}
+QCheckBox#reviewDisableCheck::indicator:checked {
+ background:#D62839; border:2px solid #A4161A;
+}
 QCheckBox::indicator {
  width:22px; height:22px; min-width:22px; min-height:22px;
  border:2px solid #8296B1; border-radius:6px; background:#FFFFFF;
