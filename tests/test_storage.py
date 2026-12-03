@@ -654,3 +654,55 @@ def test_review_item_update_validates_values_and_unknown_id(tmp_path):
         pass
     else:
         raise AssertionError("Deleting an unknown review item must fail.")
+
+
+def test_clearing_stage_one_removes_only_stage_one_data(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    program_id = make_program(store)
+    store.save_organization(program_id, "هوایی", 2, 120)
+    store.add_personnel(program_id, "123456789", "group")
+    store.add_personnel_action(program_id, "commendation", "123456789", "علت تشویق")
+    store.add_agreement(program_id, "توافق اول")
+    target_id = store.add_review_target(program_id, "بازبینه ۱", "1405/09/13")
+    store.add_review_item(target_id, "بند اول", 80, 3.5)
+
+    store.clear_workflow_stage_data(program_id, "stage_one")
+
+    assert store.get_organization(program_id) is None
+    assert store.list_personnel(program_id, "group") == []
+    assert store.list_personnel_actions(program_id, "commendation") == []
+    assert store.list_agreements(program_id) == []
+    # Clearing the first tab must not erase the next tab's review data.
+    assert len(store.list_review_targets(program_id)) == 1
+    assert len(store.list_review_items(target_id)) == 1
+    steps = {row["step_key"]: row for row in store.list_steps(program_id)}
+    for key in ("organization", "group", "agreements", "commendations", "discipline"):
+        assert steps[key]["status"] == "pending"
+    assert steps["agreements"]["details"] == "__VISITAGENT_STAGE_CLEARED__"
+
+
+def test_clearing_stage_two_removes_review_but_keeps_stage_one_data(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    program_id = make_program(store)
+    store.save_organization(program_id, "زمینی", 1, 50)
+    target_id = store.add_review_target(program_id, "بازبینه ۲", "1405/09/13")
+    store.add_review_item(target_id, "بند دوم", 90, 4)
+
+    store.clear_workflow_stage_data(program_id, "stage_two")
+
+    assert store.list_review_targets(program_id) == []
+    assert store.get_organization(program_id)["distance_km"] == 50
+    steps = {row["step_key"]: row for row in store.list_steps(program_id)}
+    assert steps["review"]["status"] == "pending"
+
+
+def test_clearing_stage_three_does_not_remove_previous_stage_data(tmp_path):
+    store = LocalStore(tmp_path / "visitagent.sqlite3")
+    program_id = make_program(store)
+    store.save_organization(program_id, "زمینی", 1, 50)
+    store.add_agreement(program_id, "توافق محفوظ")
+
+    store.clear_workflow_stage_data(program_id, "stage_three")
+
+    assert store.get_organization(program_id)["distance_km"] == 50
+    assert [row["description"] for row in store.list_agreements(program_id)] == ["توافق محفوظ"]
