@@ -9,7 +9,7 @@ from pathlib import Path
 WORKFLOW_STEPS = (
     ("organization", "سازماندهی"),
     ("group", "گروه"),
-    ("review", "بازبینی"),
+    ("review", "بازبینه"),
     ("agreements", "توافقات"),
     ("commendations", "تشویقات"),
     ("discipline", "تنبیهات"),
