@@ -6,8 +6,8 @@ import re
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QCalendar, QDate, QLocale, Qt
-from PySide6.QtGui import QAction, QTextCharFormat, QColor
+from PySide6.QtCore import QCalendar, QDate, QLocale, QRegularExpression, Qt
+from PySide6.QtGui import QAction, QTextCharFormat, QColor, QRegularExpressionValidator
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -252,6 +252,10 @@ class MainWindow(QMainWindow):
 
         self.code_input = QLineEdit()
         self.code_input.setPlaceholderText("کد برنامه را وارد کنید")
+        self.code_input.setValidator(
+            QRegularExpressionValidator(QRegularExpression(r"[0-9۰-۹٠-٩]*"), self.code_input)
+        )
+        self.code_input.setText("000")
         self.visitor_input = QLineEdit()
         self.visitor_input.setPlaceholderText("نام یگان بازدیدکننده")
         self.visited_input = QLineEdit()
@@ -396,7 +400,9 @@ class MainWindow(QMainWindow):
             self._start_program_workflow(program_id)
             return
 
-        code = self.code_input.text().strip()
+        code = self.code_input.text().strip().translate(
+            str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+        )
         visitor = self.visitor_input.text().strip()
         visited = self.visited_input.text().strip()
         start_date = self.start_date_input.text().strip()
