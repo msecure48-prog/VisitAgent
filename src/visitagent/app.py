@@ -1346,15 +1346,7 @@ class ProgramWorkflowDialog(QWidget):
         self.detail_input.clear()
         self.refresh()
 
-    def selected_group_code(self) -> str | None:
-        row = self.personnel_table.currentRow()
-        if row < 0:
-            QMessageBox.information(self, "انتخاب عضو", "ابتدا یک عضو گروه را انتخاب کنید.")
-            return None
-        item = self.personnel_table.item(row, 0)
-        return item.text() if item is not None else None
-
-    def edit_group_member(self) -> No    def add_group_member(self) -> None:
+    def add_group_member(self) -> None:
         code, accepted = QInputDialog.getText(
             self, "افزودن عضو گروه", "شماره پرسنلی را وارد کنید:"
         )
@@ -1369,3 +1361,16 @@ class ProgramWorkflowDialog(QWidget):
             QMessageBox.information(self, "عضو تکراری", "این شماره پرسنلی قبلاً به گروه اضافه شده است.")
             return
         self.refresh()
+
+
+def main() -> int:
+    app = QApplication(sys.argv)
+    apply_application_theme(app)
+    window = MainWindow()
+    decorate_window(window)
+    window.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
