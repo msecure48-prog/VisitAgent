@@ -1568,6 +1568,15 @@ class ProgramWorkflowDialog(QWidget):
                 item = QTableWidgetItem(str(value or ""))
                 if column == 0:
                     item.setData(Qt.ItemDataRole.UserRole, step["step_key"])
+                # Color only the description/result text according to why the
+                # workflow step has its current state.
+                if column == 2:
+                    if not self.step_preferences.get(step["step_key"], True):
+                        item.setForeground(QColor("#7B2CBF"))  # disabled by user
+                    elif step["status"] == "failed":
+                        item.setForeground(QColor("#D32F2F"))  # system/error state
+                    elif step["status"] == "completed":
+                        item.setForeground(QColor("#16803C"))  # completed
                 self.step_table.setItem(index, column, item)
         self.refresh_review_targets()
         self.refresh_agreements()
