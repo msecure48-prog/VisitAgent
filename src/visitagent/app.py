@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
     QInputDialog,
     QMessageBox,
     QPushButton,
+    QSpinBox,
     QSizePolicy,
     QTabWidget,
     QStyle,
@@ -661,27 +662,25 @@ class ProgramWorkflowDialog(QWidget):
         self.travel_mode_input.setMinimumHeight(42)
         self.travel_mode_input.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
-        self.supervision_days_input = QDoubleSpinBox()
-        self.supervision_days_input.setRange(0.5, 365)
-        self.supervision_days_input.setDecimals(1)
-        self.supervision_days_input.setSingleStep(0.5)
-        self.supervision_days_input.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
+        self.supervision_days_input = QSpinBox()
+        self.supervision_days_input.setRange(1, 365)
+        self.supervision_days_input.setSingleStep(1)
+        self.supervision_days_input.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
         self.supervision_days_input.setValue(1)
         self.supervision_days_input.setMinimumHeight(42)
         self.supervision_days_input.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
-        self.distance_input = QDoubleSpinBox()
+        self.distance_input = QSpinBox()
         self.distance_input.setRange(0, 1000000)
-        self.distance_input.setDecimals(1)
-        self.distance_input.setSpecialValueText("ثبت نشده")
-        self.distance_input.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
+        self.distance_input.setSingleStep(1)
+        self.distance_input.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
         self.distance_input.setValue(0)
         self.distance_input.setMinimumHeight(42)
         self.distance_input.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
         for field_label, field_widget in (
             ("نحوه سفر", self.travel_mode_input),
-            ("مد نظارت (روز)", self.supervision_days_input),
+            ("مدت نظارت (روز)", self.supervision_days_input),
             ("مسافت (کیلومتر)", self.distance_input),
         ):
             field_column = QVBoxLayout()
