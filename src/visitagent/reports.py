@@ -101,15 +101,13 @@ def create_report_document(rows: Iterable[object]) -> QTextDocument:
     return document
 
 
-class ReportDialog(QDialog):
+class ReportDialog(QWidget):
     """Combined filters and export for locally stored program records."""
 
     def __init__(self, store, parent=None) -> None:
         super().__init__(parent)
         self.store = store
         self.rows = []
-        self.setWindowTitle("گزارش‌گیری پیشرفته")
-        self.resize(1120, 700)
         self.fields: dict[str, QLineEdit] = {}
         filter_grid = QGridLayout()
         filter_grid.setContentsMargins(0, 0, 0, 0)
