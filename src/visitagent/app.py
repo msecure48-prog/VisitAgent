@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
     QInputDialog,
     QMessageBox,
     QPushButton,
+    QProgressBar,
     QSpinBox,
     QSizePolicy,
     QTabWidget,
@@ -1284,6 +1285,30 @@ class ProgramWorkflowDialog(QWidget):
         status_layout.addWidget(run_agent)
         self.final_run_button = run_agent
 
+        # Live submission status: remains at 0 until real intranet automation reports progress.
+        self.submission_status_label = QLabel("وضعیت: آماده شروع فرایند ثبت")
+        self.submission_status_label.setObjectName("submissionStatusLabel")
+        self.submission_status_label.setAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        )
+        self.submission_progress_bar = QProgressBar()
+        self.submission_progress_bar.setObjectName("submissionProgressBar")
+        self.submission_progress_bar.setRange(0, 100)
+        self.submission_progress_bar.setValue(0)
+        self.submission_progress_bar.setFormat("۰٪")
+        self.submission_progress_bar.setTextVisible(True)
+        self.submission_progress_bar.setMinimumHeight(24)
+        self.submission_progress_bar.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        self.submission_progress_bar.setStyleSheet(
+            "QProgressBar#submissionProgressBar {"
+            "background:#E8EDF3; color:#26364A; border:1px solid #CBD5E1;"
+            "border-radius:8px; text-align:center; font-weight:700; }"
+            "QProgressBar#submissionProgressBar::chunk {"
+            "background:#159A78; border-radius:7px; }"
+        )
+        status_layout.addWidget(self.submission_status_label)
+        status_layout.addWidget(self.submission_progress_bar)
+
         self.submission_progress_table = QTableWidget(9, 3)
         self.submission_progress_table.setHorizontalHeaderLabels(["مرحله", "وضعیت", "علت خطا / نتیجه"])
         self.submission_progress_table.verticalHeader().setVisible(False)
@@ -1778,8 +1803,11 @@ class ProgramWorkflowDialog(QWidget):
 
         self.submission_progress_table.show()
         self._reset_submission_progress_table()
-        # The real intranet automation is not connected yet. Never display false success.
+        self.submission_progress_bar.setValue(0)
+        self.submission_progress_bar.setFormat("۰٪")
+        # The real intranet automation is not connected yet. Never display false progress.
         reason = "ارسال آغاز نشد؛ اتصال به سامانه اداره و گردش ورود/CAPTCHA هنوز پیاده‌سازی نشده است."
+        self.submission_status_label.setText("وضعیت: " + reason)
         for row in range(8):
             self._set_submission_step_result(row, False, reason)
         self._set_submission_step_result(8, False, "تکمیل نشد؛ حداقل یک مرحله ارسال نشده است.")
