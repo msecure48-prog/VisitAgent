@@ -1246,16 +1246,25 @@ class ProgramWorkflowDialog(QWidget):
         self.review_items_table.setRowCount(len(rows))
         for row_index, row in enumerate(rows):
             enabled = bool(row["enabled"])
-            checkbox = QTableWidgetItem()
-            checkbox.setFlags(
-                Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable
-                | Qt.ItemFlag.ItemIsSelectable
+            # Use a real checkbox widget so toggling is reliable and independent
+            # from QTableWidgetItem editing/selection behavior.
+            checkbox_cell = QTableWidgetItem("")
+            checkbox_cell.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
+            self.review_items_table.setItem(row_index, 0, checkbox_cell)
+            checkbox = QCheckBox()
+            checkbox.setObjectName("reviewDisableCheck")
+            checkbox.setToolTip("تیک بزنید تا این بند غیرفعال شود")
+            checkbox.setChecked(not enabled)
+            checkbox.toggled.connect(
+                lambda checked, item_id=int(row["id"]), table_row=row_index:
+                    self.on_review_disable_toggled(item_id, table_row, checked)
             )
-            checkbox.setCheckState(
-                Qt.CheckState.Checked if not enabled else Qt.CheckState.Unchecked
-            )
-            checkbox.setData(Qt.ItemDataRole.UserRole, int(row["id"]))
-            self.review_items_table.setItem(row_index, 0, checkbox)
+            checkbox_host = QWidget()
+            checkbox_layout = QHBoxLayout(checkbox_host)
+            checkbox_layout.setContentsMargins(0, 0, 0, 0)
+            checkbox_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            checkbox_layout.addWidget(checkbox)
+            self.review_items_table.setCellWidget(row_index, 0, checkbox_host)
             values = (
                 row["item_order"], row["item_text"], row["score"],
                 row["execution_quality"], row["own_rank"], row["superior_rank"], row["notes"],
@@ -1274,28 +1283,35 @@ class ProgramWorkflowDialog(QWidget):
         """Apply a clearly visible soft-red disabled state to every cell in a review row."""
         if row_index < 0 or row_index >= self.review_items_table.rowCount():
             return
-        row_color = QColor("#FCE4E6") if not enabled else QColor("#FFFFFF")
-        checkbox_color = QColor("#F4AEB5") if not enabled else QColor("#FFFFFF")
+        row_color = QColor("#FFD9DE") if not enabled else QColor("#FFFFFF")
+        text_color = QColor("#8F1524") if not enabled else QColor("#26364F")
+        checkbox_cell_color = QColor("#FFC0C8") if not enabled else QColor("#FFFFFF")
         for column in range(self.review_items_table.columnCount()):
             cell = self.review_items_table.item(row_index, column)
             if cell is not None:
-                cell.setBackground(checkbox_color if column == 0 and not enabled else row_color)
+                cell.setBackground(checkbox_cell_color if column == 0 and not enabled else row_color)
+                cell.setForeground(text_color)
+        checkbox_host = self.review_items_table.cellWidget(row_index, 0)
+        checkbox = checkbox_host.findChild(QCheckBox, "reviewDisableCheck") if checkbox_host else None
+        if checkbox is not None:
+            checkbox.setProperty("disabledRow", not enabled)
+            checkbox.style().unpolish(checkbox)
+            checkbox.style().polish(checkbox)
+        self.review_items_table.setRowHeight(row_index, max(34, self.review_items_table.rowHeight(row_index)))
         self.review_items_table.viewport().update()
 
-    def on_review_table_item_changed(self, item: QTableWidgetItem) -> None:
-        if item.column() == 0:
-            item_id = item.data(Qt.ItemDataRole.UserRole)
-            if item_id is None:
-                return
-            enabled = item.checkState() != Qt.CheckState.Checked
-            try:
-                self.store.set_review_item_enabled(int(item_id), enabled)
-            except ValueError as exc:
-                QMessageBox.warning(self, "تغییر وضعیت بند ناموفق", str(exc))
-                self.refresh_review_items()
-                return
-            self._apply_review_row_state(item.row(), enabled)
+    def on_review_disable_toggled(self, item_id: int, row_index: int, checked: bool) -> None:
+        """Persist checkbox state and immediately recolor the complete review row."""
+        enabled = not checked
+        try:
+            self.store.set_review_item_enabled(item_id, enabled)
+        except ValueError as exc:
+            QMessageBox.warning(self, "تغییر وضعیت بند ناموفق", str(exc))
+            self.refresh_review_items()
             return
+        self._apply_review_row_state(row_index, enabled)
+
+    def on_review_table_item_changed(self, item: QTableWidgetItem) -> None:
 
         # ستون شماره ردیف فقط نمایشی است؛ سایر ستون‌های محتوایی مستقیم ذخیره می‌شوند.
         if item.column() not in (2, 3, 4, 5, 6, 7):
