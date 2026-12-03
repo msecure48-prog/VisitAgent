@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QCalendar, QDate, QLocale, Qt
-from PySide6.QtGui import QAction, QIcon, QTextCharFormat, QColor
+from PySide6.QtGui import QAction, QTextCharFormat, QColor
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QTabWidget,
-    QToolButton,
+    QStyle,
     QTableWidget,
     QTableWidgetItem,
     QTextEdit,
@@ -54,12 +54,12 @@ class JalaliDateEdit(QLineEdit):
         self.setReadOnly(True)
         self.setPlaceholderText("برای انتخاب تاریخ کلیک کنید")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        icon = self.style().standardIcon(self.style().StandardPixmap.SP_FileDialogContentsView)
+        icon = self.style().standardIcon(QStyle.StandardPixmap.SP_FileDialogContentsView)
         action = QAction(icon, "بازکردن تقویم شمسی", self)
         action.triggered.connect(self.open_calendar)
         self.addAction(action, QLineEdit.ActionPosition.TrailingPosition)
         if value:
-            self.setText(value)
+            self.setText(value.translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")))
 
     def text(self) -> str:
         """Return ASCII digits for storage and validation, regardless of display language."""
@@ -68,6 +68,7 @@ class JalaliDateEdit(QLineEdit):
 
     def open_calendar(self) -> None:
         dialog = QDialog(self)
+        dialog.setObjectName("jalaliCalendarDialog")
         dialog.setWindowTitle("انتخاب تاریخ شمسی")
         dialog.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         dialog.setFixedSize(340, 365)
@@ -85,13 +86,14 @@ class JalaliDateEdit(QLineEdit):
         calendar.setDateEditEnabled(False)
         current = QDate.currentDate()
         existing = self.text()
-        match = re.fullmatch(r"(\\d{4})/(\\d{1,2})/(\\d{1,2})", existing)
+        match = re.fullmatch(r"(\d{4})/(\d{1,2})/(\d{1,2})", existing)
         if match:
             parsed = jalali.dateFromParts(int(match.group(1)), int(match.group(2)), int(match.group(3)))
             if parsed.isValid():
                 current = parsed
         calendar.setSelectedDate(current)
-        calendar.setCurrentPage(current.year(), current.month())
+        page_parts = jalali.partsFromDate(current)
+        calendar.setCurrentPage(page_parts.year, page_parts.month)
         friday_format = QTextCharFormat()
         friday_format.setForeground(QColor("#DC3545"))
         calendar.setWeekdayTextFormat(Qt.DayOfWeek.Friday, friday_format)
