@@ -177,12 +177,13 @@ class MainWindow(QMainWindow):
         root.addWidget(self.tabs)
         central = QWidget()
         central.setLayout(root)
-        # A scrollable central surface prevents controls from being clipped
-        # when Windows scaling or a short display reduces the available height.
+        # The scroll area's LTR direction places its vertical scrollbar on the
+        # right. Explicitly keep the actual application surface RTL so child
+        # widgets inherit the original Persian layout direction.
+        central.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         scroll_area = QScrollArea()
         scroll_area.setWidgetResizable(True)
         scroll_area.setFrameShape(QScrollArea.Shape.NoFrame)
-        # Keep the application content RTL while placing the vertical scrollbar on the right.
         scroll_area.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         central.setMinimumSize(0, 0)
         scroll_area.setWidget(central)
