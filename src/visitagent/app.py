@@ -853,14 +853,23 @@ class ProgramWorkflowDialog(QWidget):
         table.horizontalHeader().setStretchLastSection(True)
         setattr(self, f"{action_type}_table", table)
         layout.addWidget(table)
-        buttons = QHBoxLayout()
+        entry_row = QHBoxLayout()
+        code_input = QLineEdit()
+        code_input.setPlaceholderText("شماره پرسنلی (۹ رقم)")
+        code_input.setMaximumWidth(220)
+        setattr(self, f"{action_type}_code_input", code_input)
         article_label = "۱۱۳" if action_type == "commendation" else "۱۱۶"
         action_label = "تشویق" if action_type == "commendation" else "تنبیه"
-        add_button = QPushButton(f"افزودن فرد و ثبت {action_label} ماده {article_label}")
+        add_button = QPushButton(f"افزودن فرد — ماده {article_label}")
         add_button.setObjectName("primaryActionButton")
         add_button.clicked.connect(
             lambda _checked=False, kind=action_type: self.add_personnel_action(kind)
         )
+        entry_row.addWidget(code_input)
+        entry_row.addWidget(add_button)
+        entry_row.addStretch(1)
+        layout.addLayout(entry_row)
+        buttons = QHBoxLayout()
         edit_button = QPushButton("ویرایش مورد انتخاب‌شده")
         edit_button.clicked.connect(
             lambda _checked=False, kind=action_type: self.edit_personnel_action(kind)
@@ -896,13 +905,13 @@ class ProgramWorkflowDialog(QWidget):
     def add_personnel_action(self, action_type: str) -> None:
         article = 113 if action_type == "commendation" else 116
         action_title = "تشویق" if action_type == "commendation" else "تنبیه"
-        code, accepted = QInputDialog.getText(
-            self, f"ثبت {action_title} ماده {article}",
-            "شماره پرسنلی فرد (دقیقاً ۹ رقم):"
-        )
-        if not accepted:
+        code_input = getattr(self, f"{action_type}_code_input")
+        code = code_input.text().strip()
+        if not code:
+            QMessageBox.information(self, "شماره پرسنلی", "ابتدا شماره پرسنلی ۹ رقمی را وارد کنید.")
+            code_input.setFocus()
             return
-        if not code.strip().isascii() or not code.strip().isdigit() or len(code.strip()) != 9:
+        if not code.isascii() or not code.isdigit() or len(code) != 9:
             QMessageBox.warning(self, "شماره پرسنلی نامعتبر", "شماره پرسنلی باید دقیقاً ۹ رقم انگلیسی باشد.")
             return
         reason, accepted = QInputDialog.getMultiLineText(
@@ -917,6 +926,7 @@ class ProgramWorkflowDialog(QWidget):
         except ValueError as exc:
             QMessageBox.warning(self, "ثبت ناموفق", str(exc))
             return
+        code_input.clear()
         self.refresh_personnel_actions()
 
     def _selected_action_id(self, action_type: str) -> int | None:
