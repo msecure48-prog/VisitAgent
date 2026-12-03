@@ -202,12 +202,8 @@ class LocalStore:
                 [
                     (
                         program_id, key,
-                        "skipped" if not preferences[key] or (
-                            key == "review" and values.get("program_type") == "بازدید"
-                        ) else "pending",
-                        "غیرفعال توسط کاربر" if not preferences[key] else (
-                            "برای برنامه بازدید نیاز نیست" if key == "review" and values.get("program_type") == "بازدید" else ""
-                        ),
+                        "skipped" if not preferences[key] else "pending",
+                        "غیرفعال توسط کاربر" if not preferences[key] else "",
                     )
                     for key, _ in WORKFLOW_STEPS
                 ],
@@ -262,8 +258,8 @@ class LocalStore:
                         (program_id, key),
                     )
                 elif current and current["status"] == "skipped" and current["details"] == "غیرفعال توسط کاربر":
-                    new_status = "skipped" if key == "review" and program["program_type"] == "بازدید" else "pending"
-                    new_details = "برای برنامه بازدید نیاز نیست" if new_status == "skipped" else ""
+                    new_status = "pending"
+                    new_details = ""
                     connection.execute(
                         """UPDATE step_runs SET status = ?, details = ?, updated_at = CURRENT_TIMESTAMP
                            WHERE program_id = ? AND step_key = ?""",
@@ -431,12 +427,7 @@ class LocalStore:
                 ).fetchone()
                 if program is None:
                     raise ValueError("Program was not found.")
-                if program["program_type"] == "بازدید":
-                    raise ValueError(
-                        "The review step is not applicable to visit programs."
-                    )
-                if program["program_type"] == "بازرسی":
-                    complete_target = connection.execute(
+                complete_target = connection.execute(
                         """SELECT 1 FROM review_targets AS target
                            JOIN review_items AS item ON item.target_id = target.id
                            WHERE target.program_id = ?
@@ -444,11 +435,11 @@ class LocalStore:
                            HAVING COUNT(item.id) >= 1
                            LIMIT 1""",
                         (program_id,),
-                    ).fetchone()
-                    if complete_target is None:
-                        raise ValueError(
-                            "The review step requires a saved review target with at least five checklist items."
-                        )
+                ).fetchone()
+                if complete_target is None:
+                    raise ValueError(
+                        "The review step requires a saved review target with at least one checklist item."
+                    )
         with self.connect() as connection:
             cursor = connection.execute(
                 """UPDATE step_runs
@@ -508,13 +499,11 @@ class LocalStore:
             raise ValueError("target_code cannot be empty")
         with self.connect() as connection:
             program = connection.execute(
-                "SELECT program_type, end_date FROM programs WHERE id = ?",
+                "SELECT end_date FROM programs WHERE id = ?",
                 (program_id,),
             ).fetchone()
             if program is None:
                 raise ValueError("Program was not found.")
-            if program["program_type"] == "بازدید":
-                raise ValueError("Visit programs do not have a review target.")
             # Review date is defined by the program end date; always persist
             # that canonical value instead of trusting a separately formatted UI value.
             date_value = str(program["end_date"]).strip()
