@@ -376,6 +376,14 @@ class LocalStore:
                    FROM programs ORDER BY id DESC"""
             ).fetchall()
 
+    def delete_program(self, program_id: int) -> bool:
+        """Delete one program; SQLite cascades its workflow data and related rows."""
+        with self.connect() as connection:
+            cursor = connection.execute(
+                "DELETE FROM programs WHERE id = ?", (program_id,)
+            )
+            return cursor.rowcount > 0
+
     def get_program(self, program_id: int) -> sqlite3.Row | None:
         with self.connect() as connection:
             return connection.execute(
