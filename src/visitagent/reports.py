@@ -15,9 +15,9 @@ from PySide6.QtPrintSupport import QPrintDialog, QPrinter
 from visitagent.theme import decorate_window
 
 from PySide6.QtWidgets import (
-    QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
+    QComboBox, QDialog, QFileDialog, QGridLayout, QHBoxLayout, QLabel,
     QLineEdit, QMessageBox, QPushButton, QTableWidget, QTableWidgetItem,
-    QVBoxLayout,
+    QVBoxLayout, QWidget,
 )
 
 
@@ -111,7 +111,12 @@ class ReportDialog(QDialog):
         self.setWindowTitle("گزارش‌گیری پیشرفته")
         self.resize(1120, 700)
         self.fields: dict[str, QLineEdit] = {}
-        form = QFormLayout()
+        filter_grid = QGridLayout()
+        filter_grid.setContentsMargins(0, 0, 0, 0)
+        filter_grid.setHorizontalSpacing(14)
+        filter_grid.setVerticalSpacing(12)
+
+        filter_items: list[tuple[str, str, QWidget]] = []
         definitions = [
             ("program_code", "کد برنامه"),
             ("visitor_unit", "یگان بازدیدکننده"),
@@ -125,18 +130,47 @@ class ReportDialog(QDialog):
         ]
         for key, label in definitions:
             field = QLineEdit()
-            field.setPlaceholderText("بدون محدودیت" if key not in {"date_from", "date_to"} else "مثال: 1405/09/01")
+            field.setPlaceholderText(
+                "بدون محدودیت"
+                if key not in {"date_from", "date_to"}
+                else "مثال: 1405/09/01"
+            )
+            field.setMinimumWidth(90)
             self.fields[key] = field
-            form.addRow(label + ":", field)
+            filter_items.append((label, key, field))
+
         self.program_type = QComboBox()
         self.program_type.addItem("همه", "")
         self.program_type.addItem("بازدید", "بازدید")
         self.program_type.addItem("بازرسی", "بازرسی")
-        form.addRow("نوع برنامه:", self.program_type)
+        filter_items.append(("نوع برنامه", "program_type", self.program_type))
+
         self.status_filter = QComboBox()
         self.status_filter.addItem("همه وضعیت‌ها", "")
         self.status_filter.addItems(["تکمیل‌شده", "ناقص", "خطادار"])
-        form.addRow("وضعیت پرونده:", self.status_filter)
+        filter_items.append(("وضعیت پرونده", "completion_status", self.status_filter))
+
+        # Each row contains three compact label+input pairs, in the original
+        # filter order. This keeps the form readable without a long vertical list.
+        for item_index, (label_text, _key, field_widget) in enumerate(filter_items):
+            row_index, column_index = divmod(item_index, 3)
+            cell = QWidget()
+            cell.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+            cell_layout = QHBoxLayout(cell)
+            cell_layout.setContentsMargins(0, 0, 0, 0)
+            cell_layout.setSpacing(6)
+            label = QLabel(label_text + ":")
+            label.setMinimumWidth(92)
+            label.setAlignment(
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+            )
+            cell_layout.addWidget(label)
+            cell_layout.addWidget(field_widget, 1)
+            filter_grid.addWidget(cell, row_index, column_index)
+
+        for column_index in range(3):
+            filter_grid.setColumnStretch(column_index, 1)
+
         self.table = QTableWidget(0, len(REPORT_COLUMNS))
         self.table.setHorizontalHeaderLabels([title for _, title in REPORT_COLUMNS])
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
@@ -162,7 +196,7 @@ class ReportDialog(QDialog):
         actions.addStretch(1)
         self.count_label = QLabel("برای نمایش گزارش، فیلترها را اعمال کنید.")
         layout = QVBoxLayout()
-        layout.addLayout(form)
+        layout.addLayout(filter_grid)
         layout.addLayout(actions)
         layout.addWidget(self.count_label)
         layout.addWidget(self.table)
