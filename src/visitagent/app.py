@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QMainWindow,
+    QMenu,
     QScrollArea,
     QDialog,
     QDoubleSpinBox,
@@ -518,7 +519,23 @@ class MainWindow(QMainWindow):
         
 
         self.program_type_input = QComboBox()
-        self.program_type_input.addItems(["بازدید", "بازرسی"])
+        self.program_type_input.addItems([
+            "استانی", "بازرسی ستاد", "تعالی معنوی و بصیرتی", "شهرستانی",
+            "مرکز آموزش", "مرزبانی", "مرکز عملیات", "هنگ", "یگان ویژه",
+            "پایگاه", "پلیس تخصصی",
+        ])
+        self.inspection_type_input = QComboBox()
+        self.inspection_type_input.addItems([
+            "بازدید", "بازرسی (بدون بازبینه)", "بازرسی (دارای بازبینه)",
+            "بازرسی ستاد", "بازرسی برنامه ریزی شده", "دوره تعالی و معنوی بصیرت",
+            "موردی", "نامحسوس", "ناگهانی", "نظارت تخصصی", "نظارت ستادی",
+            "گزارش۱۰۲(بازدید فرماندهی )", "گزارش ۱۰۳(بدون بازبینه)",
+        ])
+        self.prediction_count_input = QSpinBox()
+        self.prediction_count_input.setRange(1, 999999)
+        self.prediction_count_input.setValue(1)
+        self.prediction_count_input.setGroupSeparatorShown(True)
+        self.prediction_count_input.setToolTip("تعداد پیش‌بینی قابل تغییر است.")
 
         # A locally styled connection card: purple styling is scoped to this card only.
         self.intranet_connection_card = RightAlignedGroupBox("اتصال به سامانه")
@@ -634,6 +651,8 @@ class MainWindow(QMainWindow):
         form.addRow("تاریخ شروع:", self.start_date_input)
         form.addRow("تاریخ پایان:", self.end_date_input)
         form.addRow("نوع برنامه:", self.program_type_input)
+        form.addRow("روش اجرا:", self.inspection_type_input)
+        form.addRow("پیش‌بینی تعداد:", self.prediction_count_input)
 
         # Three compact file rows directly below the program fields.
         self.pending_source_files: dict[str, Path | None] = {
@@ -701,7 +720,8 @@ class MainWindow(QMainWindow):
         for field in (
             self.code_input, self.visitor_input, self.visited_input,
             self.start_date_input, self.end_date_input,
-            self.program_type_input,
+            self.program_type_input, self.inspection_type_input,
+            self.prediction_count_input,
         ):
             field.setMinimumWidth(0)
         form_column_layout.addLayout(form)
@@ -828,10 +848,11 @@ class MainWindow(QMainWindow):
 
     def _build_list_tab(self) -> QWidget:
         page = QWidget()
-        self.program_table = QTableWidget(0, 9)
+        self.program_table = QTableWidget(0, 12)
         self.program_table.setHorizontalHeaderLabels(
             ["انتخاب", "شناسه سامانه", "کد برنامه", "یگان بازدیدکننده",
-             "یگان بازدیدشونده", "تاریخ شروع", "تاریخ پایان", "نوع برنامه", "وضعیت"]
+             "یگان بازدیدشونده", "تاریخ شروع", "تاریخ پایان", "نوع برنامه",
+             "روش اجرا", "تعداد", "وضعیت", "عملیات"]
         )
         self.program_table.setColumnWidth(0, 62)
         self.program_table.setColumnWidth(1, 135)
@@ -900,7 +921,8 @@ class MainWindow(QMainWindow):
         start_date = self.start_date_input.text().strip()
         end_date = self.end_date_input.text().strip()
         program_type = self.program_type_input.currentText().strip()
-        inspection_type = ""
+        inspection_type = self.inspection_type_input.currentText().strip()
+        prediction_count = self.prediction_count_input.value()
 
         required = {
             "کد برنامه": code,
@@ -909,6 +931,7 @@ class MainWindow(QMainWindow):
             "تاریخ شروع": start_date,
             "تاریخ پایان": end_date,
             "نوع برنامه": program_type,
+            "روش اجرا": inspection_type,
             "گزارش نهایی": (
                 str(self.pending_source_files["report"])
                 if self.pending_source_files.get("report") is not None else ""
@@ -939,6 +962,7 @@ class MainWindow(QMainWindow):
                 end_date=end_date,
                 program_type=program_type,
                 inspection_type=inspection_type,
+                prediction_count=prediction_count,
                 step_preferences={key: check.isChecked() for key, check in self.step_selection_checks.items()},
             )
         except Exception as exc:
@@ -1242,7 +1266,8 @@ class MainWindow(QMainWindow):
         for row_index, row in enumerate(rows):
             values = (
                 row["program_code"], row["visitor_unit"], row["visited_unit"],
-                row["start_date"], row["end_date"], row["program_type"], row["status"],
+                row["start_date"], row["end_date"], row["program_type"],
+                row["inspection_type"], row["prediction_count"], row["status"],
             )
             checkbox_item = QTableWidgetItem()
             checkbox_item.setFlags(
@@ -1257,9 +1282,25 @@ class MainWindow(QMainWindow):
             for column, value in enumerate(values, start=2):
                 item = QTableWidgetItem(str(value or ""))
                 item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-                if column == 1:
+                if column == 2:
                     item.setData(Qt.ItemDataRole.UserRole, int(row["id"]))
                 self.program_table.setItem(row_index, column, item)
+            menu_button = QPushButton("☰")
+            menu_button.setToolTip("عملیات برنامه")
+            menu = QMenu(menu_button)
+            execute_action = menu.addAction("اجرا")
+            execute_action.triggered.connect(
+                lambda _checked=False, target_row=row_index: self._execute_program_row(target_row)
+            )
+            menu_button.setMenu(menu)
+            self.program_table.setCellWidget(row_index, 11, menu_button)
+
+    def _execute_program_row(self, row: int) -> None:
+        """Open the local workflow for the selected prediction record."""
+        if row < 0 or row >= self.program_table.rowCount():
+            return
+        self.program_table.selectRow(row)
+        self.open_selected_program()
 
     def select_all_program_rows(self) -> None:
         """Check every saved program row for bulk actions."""
