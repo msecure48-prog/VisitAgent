@@ -55,6 +55,7 @@ from visitagent.storage import LocalStore, WORKFLOW_STEPS
 from visitagent.document_reader import extract_agreement_descriptions, extract_review_items
 from visitagent.reports import ReportDialog
 from visitagent.theme import apply_application_theme, decorate_window
+from visitagent.submission import run_submission
 
 
 class RightAlignedGroupBox(QGroupBox):
@@ -1590,7 +1591,8 @@ class ProgramWorkflowDialog(QWidget):
         status_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         self.submission_step_names = [
-            ("پیش‌بینی", "prediction"),
+            ("پیش‌بینی برنامه", "prediction"),
+            ("اجرای برنامه", "execution"),
             ("سازماندهی", "organization"),
             ("گروه", "group"),
             ("بازبینه", "review"),
@@ -1674,7 +1676,7 @@ class ProgramWorkflowDialog(QWidget):
         status_layout.addWidget(self.submission_status_label)
         status_layout.addWidget(self.submission_progress_bar)
 
-        self.submission_progress_table = QTableWidget(9, 4)
+        self.submission_progress_table = QTableWidget(10, 4)
         self.submission_progress_table.setHorizontalHeaderLabels(
             ["مرحله", "وضعیت ثبت", "درصد پیشرفت", "نتیجه / علت خطا"]
         )
@@ -2186,7 +2188,7 @@ class ProgramWorkflowDialog(QWidget):
         answer = QMessageBox.question(
             self.status_page,
             "تأیید نهایی",
-            "پس از تأیید، فرایند ارسال مرحله‌ای اطلاعات آغاز می‌شود. ادامه می‌دهید؟",
+            "پس از تأیید، ثبت پیش‌بینی و اجرا و سپس هفت مرحله آغاز می‌شود. ادامه می‌دهید؟",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
@@ -2197,28 +2199,55 @@ class ProgramWorkflowDialog(QWidget):
         self._reset_submission_progress_table()
         self.submission_progress_bar.setValue(0)
         self.submission_progress_bar.setFormat("۰٪")
-        # The real intranet automation is not connected yet. Never display false progress.
-        reason = "ارسال آغاز نشد؛ اتصال به سامانه اداره و گردش ورود/CAPTCHA هنوز پیاده‌سازی نشده است."
-        self.submission_status_label.setText("وضعیت: " + reason)
+        self.submission_status_label.setText("وضعیت: فرایند ثبت در حال آماده‌سازی است.")
+
         preferences = self.store.get_step_preferences(self.program_id)
-        for row, (_title, key) in enumerate(self.submission_step_names):
-            if not preferences.get(key, True):
-                self._set_submission_step_result(
-                    row, "skipped", "طبق انتخاب کاربر، ثبت این بخش انجام نمی‌شود.", 0
-                )
-            else:
-                self._set_submission_step_result(row, "error", reason, 0)
-        self._set_submission_step_result(
-            8, "error", "تکمیل نهایی انجام نشد؛ اتصال به سامانه برقرار نیست.", 0
+        # No section is marked successful unless the portal adapter verifies it.
+        # The adapter handlers will be connected when the intranet pages are mapped.
+        result = run_submission(handlers={}, enabled_sections=preferences)
+        total_steps = len(result.results)
+        processed = 0
+        for row, step_result in enumerate(result.results):
+            if step_result.status == "pending":
+                continue
+            processed += 1
+            percent = round(processed * 100 / max(1, total_steps))
+            self._set_submission_step_result(
+                row, step_result.status, step_result.detail, percent
+            )
+
+        progress = round(processed * 100 / 9)
+        self.submission_progress_bar.setValue(progress)
+        self.submission_progress_bar.setFormat(
+            f"{progress}٪".translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
         )
-        self.final_run_button.setEnabled(False)
-        self.final_run_button.setToolTip("پس از پیاده‌سازی اتصال سامانه فعال خواهد شد.")
-        QMessageBox.warning(
-            self.status_page,
-            "ارسال انجام نشد",
-            "جدول وضعیت نمایش داده شد، اما هیچ اطلاعاتی به سامانه اداره ارسال نشد؛ "
-            "ابتدا باید اتصال سامانه و ورود با CAPTCHA پیاده‌سازی شود.",
-        )
+
+        if result.success:
+            self._set_submission_step_result(
+                9, "success", "تمام مراحل با موفقیت در سامانه ثبت شدند.", 100
+            )
+            self.submission_status_label.setText("وضعیت: ثبت همه بخش‌ها با موفقیت پایان یافت.")
+            QMessageBox.information(
+                self.status_page, "ثبت نهایی موفق",
+                "تمام بخش‌ها با موفقیت در سامانه ثبت شدند.",
+            )
+        else:
+            failed = [item for item in result.results if item.status == "error"]
+            failed_names = "، ".join(item.title for item in failed)
+            self._set_submission_step_result(
+                9, "error",
+                f"ثبت نهایی کامل نشد. بخش ناموفق: {failed_names or 'نامشخص'}؛ "
+                "جزئیات در جدول بالا درج شده است.",
+                progress,
+            )
+            self.submission_status_label.setText(
+                "وضعیت: ثبت کامل نشد؛ بخش‌های ناموفق در جدول مشخص شده‌اند."
+            )
+            QMessageBox.warning(
+                self.status_page, "ثبت نهایی کامل نشد",
+                "ثبت کامل انجام نشد. بخش ناموفق و علت آن در جدول نتیجه‌ها مشخص شده است. "
+                "پس از رفع مشکل می‌توانید دوباره تلاش کنید.",
+            )
 
     def _apply_step_preferences(self) -> None:
         """Hide disabled section editors and keep them out of the workflow."""
@@ -2811,6 +2840,7 @@ class ProgramWorkflowDialog(QWidget):
         preferences = self.store.get_step_preferences(self.program_id)
         summaries = {
             "prediction": "اطلاعات پایه برنامه برای ثبت آماده است.",
+            "execution": "اجرای برنامه پس از ثبت موفق پیش‌بینی انجام می‌شود.",
             "organization": "اطلاعات سازماندهی ثبت نشده است.",
             "group": "عضوی برای گروه ثبت نشده است.",
             "review": "بند بازبینه‌ای ثبت نشده است.",
