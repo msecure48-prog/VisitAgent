@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS programs (
     end_date TEXT NOT NULL DEFAULT '',
     program_type TEXT NOT NULL DEFAULT '',
     inspection_type TEXT NOT NULL DEFAULT '',
+    prediction_count INTEGER NOT NULL DEFAULT 1 CHECK(prediction_count >= 1),
     status TEXT NOT NULL DEFAULT 'پیش‌نویس',
     current_step TEXT NOT NULL DEFAULT 'organization',
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -155,6 +156,13 @@ class LocalStore:
             }
             if "source_path" not in target_columns:
                 connection.execute("ALTER TABLE review_targets ADD COLUMN source_path TEXT NOT NULL DEFAULT ''")
+            program_columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(programs)")
+            }
+            if "prediction_count" not in program_columns:
+                connection.execute(
+                    "ALTER TABLE programs ADD COLUMN prediction_count INTEGER NOT NULL DEFAULT 1"
+                )
             # Existing local program records receive the agreed default selection.
             connection.execute(
                 """INSERT OR IGNORE INTO program_step_preferences
@@ -177,9 +185,14 @@ class LocalStore:
             raise ValueError("program_code cannot be empty")
         allowed = {
             "visitor_unit", "visited_unit", "start_date", "end_date",
-            "program_type", "inspection_type",
+            "program_type", "inspection_type", "prediction_count",
         }
-        values = {key: value.strip() for key, value in fields.items() if key in allowed}
+        values = {
+            key: (int(value) if key == "prediction_count" else str(value).strip())
+            for key, value in fields.items() if key in allowed
+        }
+        if "prediction_count" in values and values["prediction_count"] < 1:
+            raise ValueError("prediction_count must be at least 1.")
         columns = ["program_code", *values]
         placeholders = ", ".join("?" for _ in columns)
         sql = f"INSERT INTO programs ({', '.join(columns)}) VALUES ({placeholders})"
@@ -372,7 +385,8 @@ class LocalStore:
         with self.connect() as connection:
             return connection.execute(
                 """SELECT id, program_code, visitor_unit, visited_unit, start_date,
-                          end_date, program_type, inspection_type, status, current_step
+                          end_date, program_type, inspection_type, prediction_count,
+                          status, current_step
                    FROM programs ORDER BY id DESC"""
             ).fetchall()
 
