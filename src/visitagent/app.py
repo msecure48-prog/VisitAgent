@@ -2205,7 +2205,7 @@ class ProgramWorkflowDialog(QWidget):
         # No section is marked successful unless the portal adapter verifies it.
         # The adapter handlers will be connected when the intranet pages are mapped.
         result = run_submission(handlers={}, enabled_sections=preferences)
-        total_steps = len(result.results)
+        total_steps = 9
         processed = 0
         for row, step_result in enumerate(result.results):
             if step_result.status == "pending":
